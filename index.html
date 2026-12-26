@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DailyHub</title>
+<meta name="description" content="Notes, money, health, documents and Nila, in one app.">
+<meta name="theme-color" content="#13070B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@500&family=Manrope:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <main id="tab"></main>
+  <section id="page" hidden></section>
+  <div id="actors" aria-hidden="true"></div>
+  <nav id="nav" aria-label="Main menu"></nav>
+  <div id="sheet" hidden></div>
+  <div id="lock" hidden></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="kit.js"></script>
+<script src="motion.js"></script>
+<script src="apps.js"></script>
+<script src="nila.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

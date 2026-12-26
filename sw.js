@@ -1,0 +1,10 @@
+/* Network first, so every update shows up; the saved copy is used only when offline. */
+const C = 'dailyhub-v1';
+const CORE = ['./', 'index.html', 'app.css', 'kit.js', 'motion.js', 'apps.js', 'nila.js', 'main.js', 'manifest.webmanifest', 'icon-192.png', 'vendor/pdf-lib.min.js'];
+self.addEventListener('install', (e) => e.waitUntil(caches.open(C).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('dailyhub-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { if (r.ok) { const k = r.clone(); e.waitUntil(caches.open(C).then((c) => c.put(e.request, k))); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+});
+self.addEventListener('notificationclick', (e) => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => l[0] ? l[0].focus() : self.clients.openWindow('./'))); });
