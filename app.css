@@ -253,10 +253,10 @@ a.btn{color:var(--on);text-decoration:none}a.btn.q{color:var(--k)}
 .em.on u{transform:translateX(var(--tr))}
 .em.big{--es:74px;--tr:0px;width:74px;height:74px;background:none!important;box-shadow:none}.em.big u{left:0;top:0}
 /* Nila's bar */
-#nv{position:absolute;left:14px;right:14px;bottom:calc(126px + env(safe-area-inset-bottom));height:84px;z-index:6;border-radius:42px;overflow:hidden;background:color-mix(in srgb,var(--s) 80%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 1px var(--ln),0 22px 40px -14px var(--sh)}
-#nv canvas{position:absolute;left:58px;right:62px;top:4px;width:calc(100% - 120px);height:52px}#nv .orb{position:absolute;left:18px;top:24px;width:36px;height:36px;animation:glow 1.1s ease-in-out infinite alternate}
-#nv .cap{position:absolute;left:62px;right:66px;bottom:9px;text-align:center;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--k)}.nvx{position:absolute;right:16px;top:18px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--a);color:var(--on)}
-.talking #tab,.talking #page{padding-bottom:240px}
+#nv{position:absolute;left:18px;right:18px;top:120px;height:56px;z-index:6;border-radius:28px;overflow:hidden;background:color-mix(in srgb,var(--s) 90%,var(--a));box-shadow:inset 0 1px 0 var(--hi),inset 0 0 0 1px var(--ln)}
+#nv canvas{position:absolute;left:52px;top:3px;width:calc(100% - 108px);height:32px}#nv .orb{position:absolute;left:12px;top:13px;width:30px;height:30px;animation:glow 1.1s ease-in-out infinite alternate}
+#nv .cap{position:absolute;left:52px;right:56px;bottom:5px;text-align:center;font-size:12.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--k)}.nvx{position:absolute;right:6px;top:6px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--a);color:var(--on)}
+.talking #page .hd{margin-bottom:68px}.talking #tab:not(:has(#nila)){padding-top:calc(86px + env(safe-area-inset-top))}
 .wx2 .num{white-space:nowrap}.wx2 .num.sm{font-size:19px;letter-spacing:-.01em}
 .ed1{cursor:pointer}.rt .li:first-child b{font-size:20px}
 .w3:has(#wt3) .wl{color:#fff;font-weight:700;text-shadow:0 1px 4px rgba(6,40,80,.85),0 0 2px rgba(6,40,80,.7)}
