@@ -1,5 +1,5 @@
 'use strict';
-/* Open and close motion. Closing plays the same motion in reverse. */
+/* Open and close motion. */
 const MAN = (c = '') => `<svg class="man ${c}" viewBox="0 0 80 110" width="100%" height="100%"><g fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path class="l2" d="M40 62l-3 20 1 20h7" stroke="var(--b)"/><path class="a2" d="M40 32l-4 14 8 12" stroke="var(--b)"/><path d="M40 30v32" stroke="var(--a)"/><path class="l1" d="M40 62l4 20-3 20h7" stroke="var(--a)"/><path class="a1" d="M40 32l4 14 10 8" stroke="var(--a)"/></g><circle cx="42" cy="13" r="10" fill="var(--a)"/></svg>`;
 /* Every move is one continuous curve, sampled finely, so nothing jumps between steps. */
 const soft = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); };

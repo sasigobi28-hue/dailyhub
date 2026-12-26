@@ -1,5 +1,5 @@
 'use strict';
-/* The 3D stage: one lit scene per app. Every scene is a function of time, so closing is the same film backwards. */
+/* The 3D stage: one lit scene per app.. */
 const G = { ok: false, S: {}, snaps: {} };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 let X; /* three.js */
@@ -15,10 +15,27 @@ async function stageInit() {
       const pm = new X.PMREMGenerator(r), room = new X.Scene(); room.add(new X.Mesh(new X.BoxGeometry(20, 20, 20), new X.MeshBasicMaterial({ color: 0x4a3036, side: X.BackSide })));
       for (const [x, y, z, w, h, k] of [[0, 9.5, 0, 9, 6, 9], [-9.5, 2, 3, 5, 9, 5], [9.5, 3, 2, 3, 10, 6], [0, 1, 9.5, 8, 4, 2.2], [3, -9.5, 0, 9, 9, .5]]) { const m = new X.Mesh(new X.PlaneGeometry(w, h), new X.MeshBasicMaterial({ color: new X.Color(k, k * .97, k * .94), side: X.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); }
       G.env = pm.fromScene(room, .035).texture; pm.dispose();
-      G.cam = new X.PerspectiveCamera(35, .5, .1, 60); G.cam.position.z = 10; G.ok = true;
+      G.cam = new X.PerspectiveCamera(35, .5, .1, 60); G.cam.position.z = 10; G.ok = true; manLoad();
     } catch (e) { G.ok = false; }
     return G.ok;
   })();
+}
+/* a real person (Microsoft Rocketbox, MIT) with a captured walk: 32 poses, already baked, blended in between */
+function manLoad() {
+  return G.manP = G.manP || (async () => {
+    const im = (n, srgb) => new X.TextureLoader().loadAsync(`vendor/man-${n}.webp`).then((t) => { if (srgb) t.colorSpace = X.SRGBColorSpace; t.anisotropy = 4; return t; });
+    const [b, body, head, hair, bn, hn] = await Promise.all([fetch('vendor/man.bin').then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }), im('body', 1), im('head', 1), im('hair', 1), im('bodyn'), im('headn')]);
+    const [n, ni, a1, a2, a3] = new Uint32Array(b, 0, 5); let o = 20; const take = (T, c) => { const v = new T(b, o, c); o += v.byteLength; return v; }, geo = new X.BufferGeometry(), A = (k, v, s, z) => geo.setAttribute(k, new X.BufferAttribute(v, s, z));
+    A('position', take(Float32Array, n * 3), 3); A('uv', take(Float32Array, n * 2), 2); const pal = take(Float32Array, 32 * 80 * 12); A('skinIndex', take(Uint8Array, n * 4), 4); A('skinWeight', take(Uint8Array, n * 4), 4, true); A('normal', take(Int8Array, n * 4), 4, true); geo.setIndex(new X.BufferAttribute(take(Uint16Array, ni), 1)); geo.addGroup(0, a1, 0); geo.addGroup(a1, a2, 1); geo.addGroup(a1 + a2, a3, 2);
+    G.man = { geo, pal, body, head, hair, bn, hn }; delete G.S.man; return true;
+  })().catch(() => false);
+}
+function person(g) {
+  const D = G.man, S = (m, nm, r) => new X.MeshStandardMaterial({ map: m, normalMap: nm || null, roughness: r, envMap: G.env, envMapIntensity: .75 }), hm = S(D.hair, null, .8); hm.transparent = true; hm.alphaTest = .12; hm.side = X.DoubleSide; hm.depthWrite = false;
+  const m = new X.SkinnedMesh(D.geo, [S(D.body, D.bn, .72), S(D.head, D.hn, .6), hm]), sk = new X.Skeleton(Array.from({ length: 80 }, () => new X.Bone()), Array.from({ length: 80 }, () => new X.Matrix4())); let ph = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
+  sk.update = () => { const f = ((ph % 1) + 1) % 1 * 32, i = Math.floor(f) % 32, j = (i + 1) % 32, k = f - Math.floor(f), P = D.pal, B = sk.boneMatrices; for (let b = 0; b < 80; b++) { const p = (i * 80 + b) * 12, q = (j * 80 + b) * 12, o = b * 16; for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) B[o + c * 4 + r] = P[p + r * 4 + c] * (1 - k) + P[q + r * 4 + c] * k; B[o + 15] = 1; } if (sk.boneTexture) sk.boneTexture.needsUpdate = true; };
+  m.bindMode = 'detached'; m.bind(sk, new X.Matrix4()); m.computeBoundingSphere = () => {}; m.boundingSphere = new X.Sphere(new X.Vector3(0, 1.1, 0), 2); g.add(m);
+  return { size: 2.3, real: true, step(f) { ph = f / 6.2832; } };
 }
 /* ---------- small building kit ---------- */
 const M = (c, r = .45, m = 0, o = {}) => new X.MeshPhysicalMaterial({ color: c, roughness: r, metalness: m, envMap: G.env, envMapIntensity: 1, clearcoat: o.cc || 0, clearcoatRoughness: .18, ...(o.x || {}) });
@@ -92,6 +109,7 @@ const OBJ = {
     return { size: 2.3, flip(a) { lv.forEach(([p, m], i) => { const n = lv.length - 1 - i; if (i === 0) return; const k = soft(clamp(a * 1.9 - n * .19)), q = m.geometry.attributes.position, b = Math.sin(k * Math.PI) * .5; p.rotation.x = -.17 - k * 2.8; for (let j = 0; j < q.count; j++) { const y = m.userData.o[j * 3 + 1]; q.setZ(j, Math.sin(-y / 1.9 * Math.PI) * b); } q.needsUpdate = true; m.geometry.computeVertexNormals(); }); } };
   },
   man(g) {
+    if (G.man && G.man.geo) return person(g);
     const A = M(ROSE, .4, 0, { cc: .5 }), B = M(WINE, .45, 0, { cc: .4 }), W = M(0xffffff, .5), hip = grp(g, 0, 1.02, 0), J = {};
     put(hip, cap(.2, .5), B, 0, .42, 0); put(hip, sph(.19), A, 0, .02, 0); const hd = grp(hip, 0, 1.03, 0); put(hd, sph(.205), A, .02, .06, 0); put(hd, new X.SphereGeometry(.215, 32, 16, 0, 6.3, 0, 1.5), M(0x3a1620, .7), .0, .085, 0, 0, 0, .25);
     for (const s of [-1, 1]) { const th = grp(hip, 0, -.04, s * .12); put(th, cap(.1, .32), A, 0, -.22, 0); const kn = grp(th, 0, -.46, 0); put(kn, cap(.082, .32), A, 0, -.2, 0); const an = grp(kn, 0, -.44, 0); put(an, cap(.075, .16), W, .07, -.04, 0, 0, 0, Math.PI / 2); const sh = grp(hip, 0, .72, s * .27); put(sh, cap(.07, .24), B, 0, -.16, 0); const el = grp(sh, 0, -.34, 0); put(el, cap(.062, .22), A, 0, -.15, 0); J[s] = { th, kn, an, sh, el }; }
@@ -121,7 +139,7 @@ const OBJ = {
   door(g) { const br = tex(512, 512, (x, w) => { x.fillStyle = '#9ba1a9'; x.fillRect(0, 0, w, w); for (let i = 0; i < 1500; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '40,44,50' : '255,255,255'},.07)`; x.fillRect(0, Math.random() * w, w, 1 + Math.random() * 2); } }); const S = M(0xffffff, .34, .92, { x: { map: br } }), D = M(0x565c65, .35, .95), C = M(0xe3e6ea, .1, 1), B = M(GOLD, .22, 1); const p = grp(g); G.doorW = 2.95; const slab = grp(p, 1.475, 0, 0); put(slab, rb(2.95, 6.4, .5, .05, .04), S); put(slab, rb(2.6, 6.0, .12, .12, .05), D, 0, 0, .28); put(slab, rb(2.42, 5.8, .1, .1, .04), S, 0, 0, .33); for (const y of [-2.55, -1.85, 1.85, 2.55]) for (const x of [-1.02, 1.02]) put(slab, sph(.08, 20), C, x, y, .38); put(slab, cyl(1.0, 1.05, .16, 72), D, 0, 0, .44, Math.PI / 2); put(slab, tor(1.0, .06), C, 0, 0, .52); const w = grp(slab, 0, 0, .68); put(w, tor(.62, .07), B); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, k = grp(w); k.rotation.z = a; put(k, cyl(.045, .055, .8, 18), C, 0, .42, 0); put(k, sph(.095, 24), B, 0, .84, 0); } put(w, sph(.19), C, 0, 0, .04); const b = [-1.6, -.6, .6, 1.6].map((y) => put(slab, cyl(.13, .13, .5), C, 1.5, y, 0, 0, 0, Math.PI / 2)); return { size: 3, p, w, b }; }
 };
 const OF = { expenses: 'atm', notes: 'book', calendar: 'calendar', steps: 'man', workout: 'dumbbell', reminders: 'bell', savings: 'jar', water: 'glass', medicine: 'capsule', shopping: 'bag', habits: 'check', passwords: 'shackle', backup: 'cloud', tools: 'toolbox', translate: 'bubbles', calculator: 'calculator', nearby: 'pin', fuel: 'pump', panchangam: 'moon', sos: 'siren', brief: 'sun', bills: 'roll', news: 'roll', vault: 'door' };
-const MS = { expenses: 3000, water: 2900, steps: 2300, notes: 2100, calendar: 2100, vault: 1500, bills: 1900, news: 1900, brief: 2000 };
+const MS = { expenses: 3000, water: 2900, steps: 3000, notes: 2100, calendar: 2100, vault: 1500, bills: 1900, news: 1900, brief: 2000 };
 
 function scene(name) {
   if (G.S[name]) return G.S[name];
@@ -151,6 +169,7 @@ function film(ms, rev, f) { return new Promise((ok) => { let t = 0, l = 0; const
 
 /* open or close an app through its 3D object */
 async function stagePlay(k, rect, rev, end) {
+  if (rev) return stageLand(k, rect, end); if (OF[k] === 'man' && !G.man) await Promise.race([manLoad(), new Promise((z) => setTimeout(z, 2500))]);
   const P = $('#page'), Mk = $('#mask'), T = $('#tab'), A = $('#actors'), root = $('#app').getBoundingClientRect(), W = Mk.offsetWidth, H = Mk.offsetHeight, app = $('#app');
   sizeTo(W, H); const S = scene(OF[k]), o = S.o, R = S.root, u = G.H / H; if (o.set) o.set(k);
   const r = rect ? { x: rect.left - root.left + rect.width / 2, y: rect.top - root.top + Math.min(rect.height, rect.width) / 2, w: Math.min(rect.width, 90) } : { x: W / 2, y: H / 2, w: 70 };
@@ -173,7 +192,7 @@ async function stagePlay(k, rect, rev, end) {
     dim.style.opacity = part(t, 0, .24) * (1 - part(t, .8, .84)); css(P, 'none', t > .83 ? 1 : 0); css(T, `scale(${mix(1, .95, part(t, 0, .3))})`); G.c.style.opacity = 1 - part(t, .93, 1);
   };
   else if (c === 'man') F = (t) => {
-    const g = part(t, .22, .97) * .35 + clamp((t - .2) / .78) * .65, up = part(t, 0, .22), x = mix(-G.W / 2 + .35, G.W / 2 + .62, g); R.position.set(mix(sx, x, up), mix(sy, -G.H * .33, up), mix(0, 1.4, up)); R.scale.setScalar(mix(s0, 1.02, up)); R.rotation.set(0, -.42, 0); o.step(t * 22, .25 + .4 * part(t, .15, .3));
+    const g = part(t, .22, .97) * .2 + clamp((t - .2) / .78) * .8, up = part(t, 0, .22), x = mix(-G.W / 2 + .35, G.W / 2 + .62, g); R.position.set(mix(sx, x, up), mix(sy, -G.H * .33, up), mix(0, 1.4, up)); R.scale.setScalar(mix(s0, 1.02, up)); R.rotation.set(0, -.42, 0); o.step(o.real ? x / (1.866 * 1.02) * 6.2832 : t * 22, .25 + .4 * part(t, .15, .3));
     const e = clamp((x * 1.16 + G.W / 2) / G.W) * (up > .98 ? 1 : 0); css(Mk, `translate3d(${-W * (1 - e)}px,0,0)`); css(P, `translate3d(${W * (1 - e)}px,0,0)`, 1); dim.style.opacity = 0; };
   else if (c === 'roll') F = (t) => { fly(t, 0, .3, .1); R.rotation.set(mix(.3, 0, part(t, 0, .4)), mix(-.35, 0, part(t, 0, .6)), 0); const a = part(t, .22, .82); o.unroll(Math.max(.001, a)); R.position.y += .35 * a; reveal(t, .7, 1); through(t, .72, 1, 6); };
   else if (c === 'door') F = (t) => { const p = part(t, 0, .7); R.position.set(-G.W / 2 * p, mix(sy, 0, p), mix(0, -.1, p)); R.position.x = mix(sx - .1, -G.W / 2, p); R.scale.setScalar(mix(s0, G.W / 2.95 * 1.04, p)); R.rotation.set(0, mix(.5, 0, p), 0); o.p.rotation.y = 0; reveal(t, .7, .8); css(P, 'none', t > .74 ? 1 : 0); G.c.style.opacity = 1 - part(t, .76, 1); };
@@ -204,6 +223,30 @@ async function stagePlay(k, rect, rev, end) {
   await film(MS[k] || 1800, rev, (t) => { F(t); G.r.render(S.s, G.cam); });
   end && end(); for (const e of [P, Mk, T]) { e.style.transform = ''; e.style.opacity = ''; } dim.remove(); G.c.remove(); app.classList.remove('mv');
 }
+/* closing: the page sinks away underneath, the object comes up in front, does its own small thing and settles into its box */
+const LIVE = {
+  wallet: (o, t) => { o.open(mix(1, .24, part(t, .1, .8))); restN(o); }, book: (o, t) => o.open(1 - part(t, .1, .8)), calendar: (o, t) => o.flip(part(t, .1, .85)), bell: (o, t) => o.ring(.7 + (1 - part(t, .1, 1)) * 14), jar: (o, t) => o.drop(clamp((t - .1) / .8) % 1), capsule: (o, t) => o.split(mix(1, .34, part(t, .15, .8))), bag: (o, t) => o.fall(clamp(t * 1.15)), cloud: (o, t) => { o.a.position.y = mix(-1.35, .02, part(t, .1, .8)); }, toolbox: (o, t) => o.open(part(t, .1, .8)), bubbles: (o, t) => o.swap((1 - part(t, .1, .85)) * .5), calculator: (o, t) => o.press(clamp(t * 1.2) < 1 ? clamp(t * 1.2) : 2), pin: (o, t) => o.drop(clamp(t * 1.15)), pump: (o, t) => o.drip(t < 1 ? t : 0), siren: (o, t) => { o.b.rotation.y = .5 + (1 - part(t, 0, 1)) * 11; }, moon: (o, t, S) => { o.o.rotation.y = 2.6 - (1 - t) * .9; S.key.position.set(mix(-7, -4.2, t), 2.2, mix(0, 3.4, t)); }, shackle: (o, t) => { const q = 1 - part(t, .35, .7); o.k.position.y = .3 + q * .28; o.k.rotation.y = -q; o.w.forEach((w, i) => { w.rotation.x = 1.1 + i * 1.9 + (1 - part(t, .4, .95)) * (4 + i); }); }, roll: (o, t) => o.unroll(mix(1, .42, part(t, .1, .85))), man: (o, t) => o.step(1 - (1 - t) * 9), door: (o, t) => { o.p.rotation.y = mix(-1.5, 0, part(t, .1, .6)); o.w.rotation.z = .3 + part(t, .5, .95) * 3.1416 * 2; }, sun: (o, t) => o.cl.forEach((m, i) => m.position.set((i ? 1 : -1) * mix(1.5, .61, part(t, .1, .9)), i ? -.55 : -.34, .95))
+};
+async function stageLand(k, rect, end) {
+  const P = $('#page'), Mk = $('#mask'), T = $('#tab'), A = $('#actors'), app = $('#app'), Rt = app.getBoundingClientRect(), W = Mk.offsetWidth, H = Mk.offsetHeight, n = PIC[k] && k !== 'news' ? PIC[k] : OF[k];
+  if (n === 'man' && !(G.man && G.man.geo)) await Promise.race([manLoad(), new Promise((z) => setTimeout(z, 1500))]);
+  const tile = $(`#tab [data-a=open][data-v="${k}"]`), icon = tile && ($('.i3', tile) || $('.wi>*', tile) || $('.g>.ic', tile)), q = icon && icon.getBoundingClientRect(), see = q && q.width && q.top > Rt.top - 20 && q.bottom < Rt.bottom - 40, r = see ? { x: q.left + q.width / 2, y: q.top + q.height / 2, w: Math.max(40, q.width) } : rect ? { x: rect.left + rect.width / 2, y: rect.top + Math.min(rect.height, 46) / 2, w: 34 } : { x: Rt.left + W / 2, y: Rt.bottom - 60, w: 34 };
+  sizeTo(W, H); const S = scene(n), o = S.o, R = S.root, u = G.H / H, tx = (r.x - Rt.left - W / 2) * u, ty = (H / 2 - (r.y - Rt.top)) * u;
+  const f0 = n === 'door' ? .44 : (FIT[n] || 1) * (['wallet', 'man', 'glass', 'moon'].includes(n) ? 1 : 2.55 / (o.size || 2.3)); R.position.set(0, 0, 0); R.rotation.set(.18, -.42, 0); R.scale.setScalar(1); if (o.set) o.set(k === 'news' ? 'news' : 'bills'); if (POSE[n]) POSE[n](o, R, S); if (n === 'coinjar') o.fill(.5);
+  const p0 = n === 'door' ? new X.Vector3(-.66, 0, 0) : R.position.clone().multiplyScalar(f0), r0 = R.rotation.clone(), k1 = r.w * u / 3, k0 = Math.min(G.W * .3, 1.05), wet = n === 'glass', L0 = P._water ?? .4, ms = wet ? 2100 : 1500; app.classList.add('mv'); A.append(G.c); if (icon && see) icon.style.visibility = 'hidden';
+  if (wet) { S.q.visible = true; S.st.visible = S.dr.visible = false; S.F.H.value = 0; S.F.R.value = W / H; S.F.X.value = 0; }
+  const a = wet ? .3 : .06, F = (t) => {
+    /* the page, going down and away */
+    const d = part(t, 0, wet ? .5 : .46); P.style.transform = `perspective(1100px) translate3d(0,${d * H * .62}px,${-d * 520}px) rotateX(${d * -16}deg)`; P.style.opacity = 1 - part(t, wet ? .3 : .16, wet ? .5 : .44); P.style.borderRadius = d * 40 + 'px'; T.style.transform = `scale(${mix(.94, 1, part(t, .1, .62))})`; T.style.opacity = part(t, .02, .4);
+    if (wet) { const z = part(t, 0, .5); S.F.T.value = 1 + t * 2.6; S.F.L.value = mix(L0, -.2, z); S.F.A.value = Math.sin(t * 16) * .045 * Math.sin(z * Math.PI); }
+    /* the object: up from below, a breath in the middle, then into the box with a soft settle */
+    const up = part(t, a, a + .34), go = part(t, a + .3, .9), s = clamp((t - .88) / .12), sq = Math.sin(s * Math.PI * 2) * (1 - s) * .16, K = mix(k0, k1, go), y = mix(mix(-G.H * .72, G.H * .04, up), ty, go) + Math.sin(go * Math.PI) * .5, sway = (1 - go) * .5;
+    if (LIVE[n]) LIVE[n](o, clamp((t - a) / (.9 - a)), S); R.scale.set(f0 * K * (1 + sq), f0 * K * (1 - sq), f0 * K); R.rotation.set(r0.x + Math.sin(go * Math.PI) * .25, r0.y + mix(-.7, 0, up) * sway * 1.6, r0.z + Math.sin(up * Math.PI) * .12); R.position.set(p0.x * K + tx * go, p0.y * K + y, p0.z * K + Math.sin(go * Math.PI) * .6);
+    if (wet) o.cut.constant = R.position.y + 1.06 * f0 * K;
+    G.c.style.opacity = see ? 1 : 1 - part(t, .9, 1);
+  };
+  try { F(0); G.r.render(S.s, G.cam); await frames2(); await film(ms, false, (t) => { F(t); G.r.render(S.s, G.cam); }); } finally { if (icon) icon.style.visibility = ''; end && end(); for (const e of [P, T]) e.style.transform = e.style.opacity = e.style.borderRadius = ''; if (wet) S.st.visible = S.dr.visible = true; G.c.remove(); G.c.style.opacity = 1; app.classList.remove('mv'); }
+}
 /* the steel door swings open, or the padlock unlocks */
 async function stageDoor(rev, wheels) {
   const Mk = $('#mask'), A = $('#actors'), P = $('#page'), W = Mk.offsetWidth, H = Mk.offsetHeight; sizeTo(W, H); const S = scene(wheels ? 'shackle' : 'door'), o = S.o, R = S.root; A.append(G.c); G.c.style.opacity = 1; $('#app').classList.add('mv');
@@ -222,7 +265,7 @@ async function stageName(I, dead) {
   const it = [], back = () => { it.forEach((o) => { o.S.s.add(o.S.root); o.S.root.scale.setScalar(1); }); G.c.remove(); app.classList.remove('mv'); };
   try {
     sizeTo(app.offsetWidth, app.offsetHeight); const c = document.createElement('canvas').getContext('2d'), px = 200, sp = 8; c.font = `500 ${px}px "Bodoni Moda", serif`; const w = [...T].map((x) => c.measureText(x).width), tot = w.reduce((a, b) => a + b + sp, -sp), fs = Math.min(1.1, G.W * .8 * px / tot); let cx = -tot / 2;
-    for (let i = 0; i < 8; i++) { if (dead()) return false; const n = N[i], S = scene(n), R = S.root, h = new X.Group(), k = (FIT[n] || 1) * (n === 'wallet' || n === 'man' ? 1 : 2.55 / (S.o.size || 2.3)) / 2.55; R.position.set(0, 0, 0); R.rotation.set(.18, -.42, 0); R.scale.setScalar(1); if (S.o.set) S.o.set('bills'); POSE[n] && POSE[n](S.o, R, S); R.scale.setScalar(k); R.position.multiplyScalar(k); h.add(R); const l = letter3(T[i], px, w[i]); l.visible = false; s.add(h, l); it.push({ S, h, l, x: (cx + w[i] / 2) / px * fs }); cx += w[i] + sp; await new Promise(requestAnimationFrame); }
+    for (let i = 0; i < 8; i++) { if (dead()) return false; const n = N[i]; if (n === 'man' && !G.man) await Promise.race([manLoad(), new Promise((z) => setTimeout(z, 2500))]); const S = scene(n), R = S.root, h = new X.Group(), k = (FIT[n] || 1) * (n === 'wallet' || n === 'man' ? 1 : 2.55 / (S.o.size || 2.3)) / 2.55; R.position.set(0, 0, 0); R.rotation.set(.18, -.42, 0); R.scale.setScalar(1); if (S.o.set) S.o.set('bills'); POSE[n] && POSE[n](S.o, R, S); R.scale.setScalar(k); R.position.multiplyScalar(k); h.add(R); const l = letter3(T[i], px, w[i]); l.visible = false; s.add(h, l); it.push({ S, h, l, x: (cx + w[i] / 2) / px * fs }); cx += w[i] + sp; await new Promise(requestAnimationFrame); }
     I.append(G.c); G.c.style.opacity = 1; app.classList.add('mv'); const Y = .3, rx = Math.min(1.1, G.W / 2 - .45), ry = Math.min(1.5, rx * 1.35), m = Math.min(.82, G.W * .27), far = Math.hypot(G.W, G.H) / 2 + .8;
     const F = (t) => it.forEach(({ h, l, x }, i) => {
       const o = (i * 3) % 8, a0 = i / 8 * 6.2832 + 1.2, a = a0 + mix(0, 2.6, part(t, .02, .8)), e = part(t, .01 + o * .036, .3 + o * .036), f = far * (1 - e), g = part(t, .6 + i * .014, .8 + i * .014), z = Math.sin(e * Math.PI) * 1.1, u = clamp((t - .7 - i * .014) / .16), tn = soft(u);
@@ -239,6 +282,12 @@ async function stageGates(L) {
   const app = $('#app'); sizeTo(app.offsetWidth, app.offsetHeight); const S = scene('gates'), R = S.root; L.append(G.c); G.c.style.opacity = 1; const k = G.W / 3 * 1.05; app.classList.add('mv');
   const F = (t) => { R.scale.set(k, Math.max(k, G.H / 6.4), k); const a = part(t, .2, 1) * 1.75; S.o.d[0].rotation.y = -a; S.o.d[1].rotation.y = a; R.position.z = part(t, .35, 1) * 2.6; G.c.style.opacity = part(t, 0, .1) * (1 - part(t, .86, 1)); L.style.background = t < .12 ? '' : 'none'; };
   F(0); G.r.render(S.s, G.cam); await frames2(); await film(2200, false, (t) => { F(t); G.r.render(S.s, G.cam); }); G.c.remove(); app.classList.remove('mv');
+}
+/* the person on the Steps page, walking for real while an activity is on */
+function walkLive() {
+  if (walkLive.on || calm()) return; walkLive.on = true; let l = 0, ph = .16, was = null;
+  const f = (n) => { const c = $('#walk'); if (!c) { walkLive.on = false; return; } const dt = l ? Math.min(.05, (n - l) / 1000) : 0; l = n; requestAnimationFrame(f); if (!G.ok || !G.man || $('#app').classList.contains('mv') || (c === was && !run.on)) return; was = c; if (run.on) ph += dt / ({ Run: .72, Skipping: .8 }[ST.mode] || 1.07);
+    const S = scene('man'), R = S.root; sizeTo(110, 160); R.position.set(0, -2.92, 0); R.scale.setScalar(2.6); R.rotation.set(.04, -.62, 0); S.o.step(ph * 6.2832); G.r.render(S.s, G.cam); if (c.width !== G.c.width) { c.width = G.c.width; c.height = G.c.height; } const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(G.c, 0, 0); }; requestAnimationFrame(f);
 }
 /* still pictures of the same objects, for widgets, icons and page tops */
 const POSE = {
@@ -263,10 +312,10 @@ async function stageMoney(list, out) {
   it.forEach((q) => R.remove(q.m)); img.style.visibility = ''; G.c.remove(); G.c.style.cssText = ''; G.cam.clearViewOffset(); G.cam.fov = f0; G.cam.updateProjectionMatrix();
 }
 /* get everything ready while the phone is idle, so the first tap is smooth */
-const SNAPV = '8 ' + ymd();
+const SNAPV = '9 ' + ymd();
 async function stageWarm() {
   if (calm()) return; try { const c = await kvGet('snaps'); if (c && c.v === SNAPV) { Object.assign(G.snaps, c.s); if (!cur) home(); } } catch {}
-  if (!await stageInit()) return; try { await document.fonts.load('700 40px Manrope'); await document.fonts.load('500 40px "Bodoni Moda"'); } catch {}
+  if (!await stageInit()) return; await manLoad(); try { await document.fonts.load('700 40px Manrope'); await document.fonts.load('500 40px "Bodoni Moda"'); } catch {}
   const idle = () => new Promise((r) => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 500 }) : setTimeout(r, 50)), had = Object.keys(G.snaps).length; let n0 = 0;
   for (const k of ['expenses', 'water', 'steps', ...APPS.map((a) => a[0])]) {
     const n = OF[k]; await idle(); while ($('#app').classList.contains('mv')) await new Promise((r) => setTimeout(r, 120)); if (!G.ok) return;

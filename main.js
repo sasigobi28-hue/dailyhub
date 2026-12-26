@@ -58,7 +58,6 @@ async function closePage() {
   if (busy || !cur) return; busy = true; const k = cur;
   const T = $('#tab'), P = $('#page');
   try {
-    if (BOX[k]) await door(true, k === 'passwords');
     PAGES[k].off && PAGES[k].off(); cur = null; home(); T.style.visibility = '';
     const go = play(k, rectOf, true, () => { P.hidden = true; }); frames2().then(() => navTo(tab)); await go;
   } finally { cur = null; T.style.visibility = ''; P.hidden = true; P.innerHTML = ''; T.inert = false; busy = false; }

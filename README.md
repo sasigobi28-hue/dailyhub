@@ -17,4 +17,4 @@ One app for notes, money, health, documents and reminders, with Nila as the voic
 | `main.js` | Home, lock, theme, alerts |
 | `kit.js` | Storage, encryption, icons, forms |
 
-Libraries: [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0), [three.js](https://github.com/mrdoob/three.js) (MIT).
+Libraries: [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0), [three.js](https://github.com/mrdoob/three.js) (MIT). The walking person and his walk come from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, see `vendor/ROCKETBOX-LICENSE.md`).
