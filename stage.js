@@ -211,6 +211,17 @@ async function stageDoor(rev, wheels) {
     : (t) => { R.position.set(-G.W / 2, 0, -.1); R.scale.setScalar(G.W / 2.95 * 1.04); R.rotation.set(0, 0, 0); G.c.style.opacity = part(t, 0, .07); o.w.rotation.z = -part(t, .08, .5) * 7.4; o.b.forEach((b) => { b.position.x = mix(1.5, 1.22, part(t, .34, .5)); }); o.p.rotation.y = -part(t, .46, 1) * 1.72; };
   F(rev ? 1 : 0); G.r.render(S.s, G.cam); await frames2(); await film(wheels ? 2300 : 2700, rev, (t) => { F(t); G.r.render(S.s, G.cam); }); P.style.opacity = ''; G.c.remove(); $('#app').classList.remove('mv');
 }
+/* the opening: real app objects leave the ball, circle it once and sink back in */
+async function stageOrbit(L, cy, dead) {
+  const N = ['book', 'calendar', 'bell', 'jar', 'capsule', 'shackle', 'calculator', 'dumbbell'], app = $('#app'), s = new X.Scene(), key = new X.DirectionalLight(0xfff1e6, 3.1), rim = new X.DirectionalLight(0xffc3b4, 1.5); key.position.set(-3.2, 5, 6); key.castShadow = true; key.shadow.mapSize.set(512, 512); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 4, bottom: -4, near: .5, far: 20 }); key.shadow.bias = -.0006; key.shadow.normalBias = .02; rim.position.set(4, 2, -4); s.add(key, rim, new X.HemisphereLight(0xffe9e2, 0x3a1620, .55));
+  const it = []; for (const n of N) { if (dead()) return; const S = scene(n), R = S.root, h = new X.Group(), k = 1 / (S.o.size || 2.3); R.position.set(0, 0, 0); R.rotation.set(.18, -.42, 0); R.scale.setScalar(1); POSE[n] && POSE[n](S.o, R, S); R.scale.setScalar(k); R.position.multiplyScalar(k); h.add(R); s.add(h); it.push([S, h]); await new Promise(requestAnimationFrame); }
+  const back = () => { it.forEach(([S]) => { S.s.add(S.root); S.root.scale.setScalar(1); }); G.c.remove(); app.classList.remove('mv'); };
+  try {
+    sizeTo(app.offsetWidth, app.offsetHeight); L.append(G.c); G.c.style.opacity = 1; app.classList.add('mv'); const Y = (.5 - cy) * G.H, rx = Math.min(1.15, G.W / 2 - .52), m = Math.min(.68, G.W * .23);
+    const F = (t) => it.forEach(([, h], i) => { const r = part(t, .01 + i * .016, .32 + i * .016) * (1 - part(t, .64 + i * .014, .9 + i * .014)), a = i / N.length * 6.2832 + mix(-.7, 5.2, part(t, -.12, 1.08)); h.position.set(Math.cos(a) * rx * r, Y + Math.sin(a) * 1.28 * r, Math.sin(a * 1 + .8) * .7 * r); h.scale.setScalar(Math.max(.001, m * r)); h.rotation.set(Math.sin(a) * .22, Math.cos(a) * .5, (1 - r) * (i % 2 ? .9 : -.9)); });
+    F(0); G.r.render(s, G.cam); await frames2(); await film(3000, false, (t) => { if (dead()) throw 0; F(t); G.r.render(s, G.cam); });
+  } finally { back(); }
+}
 /* the front doors, after the app PIN */
 async function stageGates(L) {
   const app = $('#app'); sizeTo(app.offsetWidth, app.offsetHeight); const S = scene('gates'), R = S.root; L.append(G.c); G.c.style.opacity = 1; const k = G.W / 3 * 1.05; app.classList.add('mv');

@@ -211,3 +211,6 @@ a.btn{color:var(--on);text-decoration:none}a.btn.q{color:var(--k)}
 .pin.ok .bx{opacity:0;transition:left .7s cubic-bezier(.5,0,.2,1),opacity .5s .25s}.pin.ok .tk{transform:scale(0)}.pin.tkd .tk{transform:scale(1);transition:transform .45s cubic-bezier(.3,1.6,.5,1)}.pin .tk{z-index:3;background:#2FB866;color:#fff;transition:none}.pin.liq .tk{background:none;font-size:0}.pin.liq .tk .ic{width:34px;height:34px;stroke-width:3.4}
 .pin.liq.bad .bx{background:none}.pin.bad{animation:shk .5s}
 .w3:has(#wt3){justify-content:flex-start;min-height:112px}
+
+/* opening */
+.intro{position:absolute;inset:0;z-index:1}.iname{position:absolute;left:0;right:0;top:calc(43% + 84px);text-align:center;font:500 40px/1.1 'Bodoni Moda',serif;color:var(--t);opacity:0;transform:translateY(16px);transition:opacity .7s,transform .9s cubic-bezier(.2,.8,.2,1)}.intro.on .iname{opacity:1;transform:none}

@@ -10,7 +10,7 @@ function wxArt(w) {
   return `<svg width="62" height="62" viewBox="0 0 62 62" aria-hidden="true"><rect width="62" height="62" rx="18" fill="${n ? '#1B2140' : k === 'sun' ? '#4B9BD6' : k === 'cloud' ? '#5C86A8' : '#2F4A63'}"/>${n ? '<circle cx="44" cy="16" r="9" fill="#F6E7A8"/><circle cx="14" cy="14" r="1.500" fill="#fff"/><circle cx="26" cy="9" r="1" fill="#fff"/><circle cx="52" cy="38" r="1.300" fill="#fff"/>' : ''}${k === 'sun' && !n ? '<g><circle cx="31" cy="31" r="11" fill="#FFD25E"/><path d="M31 11v5M31 46v5M11 31h5M46 31h5M17 17l3 3M42 42l3 3M17 45l3-3M42 20l3-3" stroke="#FFD25E" stroke-width="3" stroke-linecap="round"/><animateTransform attributeName="transform" type="rotate" from="0 31 31" to="360 31 31" dur="16s" repeatCount="indefinite"/></g>' : ''}${k === 'rain' || k === 'storm' ? drop('#8FC4EE') : k === 'snow' ? drop('#fff', 1) : ''}${k === 'sun' ? '' : cl}${k === 'storm' ? '<path d="M32 30l-6 11h6l-4 10 11-14h-6l4-7z" fill="#FFD25E"/>' : ''}</svg>`;
 }
 const coin = (g, up) => `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="${g ? '#D9A93F' : '#9AA3AD'}"/><circle cx="14" cy="14" r="10" fill="${g ? '#F2CC6B' : '#DDE3E9'}"/><path d="M10 12h.01M18 12h.01M10.500 ${up ? '18.500q3.500-3 7 0' : '16.500q3.500 4 7 0'}" stroke="${g ? '#5A3D05' : '#39424B'}" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`;
-function rate(k) { const r = db.rates, v = r[k], p = r[k + 'Prev'], up = v && p && v > p, dn = v && p && v < p; return `<button class="rate ${up ? 'up' : dn ? 'dn' : ''}" data-a="rates">${coin(k === 'gold', up)}${v ? `<b>${inr(v)}</b> ${up ? '▲' : dn ? '▼' : ''} ${p && v !== p ? Math.abs((v - p) / p * 100).toFixed(1) + '%' : k}` : `Set ${k} rate`}</button>`; }
+function rate(k) { const r = db.rates, v = r[k], p = r[k + 'Prev'], q = v && p ? (v - p) / p * 100 : 0, up = q >= .05, dn = q <= -.05; return `<button class="rate ${up ? 'up' : dn ? 'dn' : ''}" data-a="rates" aria-label="${k} rate">${coin(k === 'gold', up)}${v ? `<b>${k === 'gold' ? inr(v) : '₹' + v}</b> ${up || dn ? `${up ? '▲' : '▼'} ${Math.abs(q).toFixed(1)}%` : k === 'gold' ? '22K, 1 g' : 'silver, 1 g'}` : `${k === 'gold' ? 'Gold' : 'Silver'}…`}</button>`; }
 const togg = () => { const l = db.theme === 'light'; return `<button class="tg g" data-a="theme" role="switch" aria-checked="${!l}" aria-label="Dark mode"><span class="kn">${l ? '<svg viewBox="0 0 24 24" class="ic"><path d="M12 8a4 4 0 1 0 .01 0z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.500 1.500 M17.500 17.500L19 19 M5 19l1.500-1.500 M17.500 6.500L19 5"/></svg>' : '<svg viewBox="0 0 24 24" class="ic"><path d="M19 14a8 8 0 1 1-9-10 6.500 6.500 0 0 0 9 10z"/></svg>'}</span><span class="tx">${l ? 'Light' : 'Dark'}</span></button>`; };
 
 function homeHtml() {
@@ -119,14 +119,42 @@ function pinPad(el, msg, len, check, done) {
   el._put = put;
 }
 addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const p = !$('#lock').hidden ? $('#lock') : $('#boxPin'); if (p && p._put) { if (/^\d$/.test(e.key)) p._put(e.key); if (e.key === 'Backspace') p._put('x'); } if (e.key === 'Escape' && !$('#sheet').hidden) shut(); });
-async function doorsOpen() { const L = $('#lock'); if (!calm() && G.ready && await G.ready && G.ok) { $$(':scope>div', L).forEach((x) => { x.style.visibility = 'hidden'; }); await stageGates(L); } else if (!calm()) { const bg = getComputedStyle(L).background; const mk = (c) => { const d = document.createElement('div'); d.className = 'leaf ' + c; d.style.boxShadow = 'inset 0 0 0 2px var(--a)'; L.append(d); return d; }; const a = mk('a'), b = mk('b'); $$(':scope>div:not(.leaf)', L).forEach((x) => { x.style.visibility = 'hidden'; }); L.style.background = 'none'; const o = { duration: 1300, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'both' }; await Promise.all([a.animate([{ transform: 'perspective(1100px) rotateY(0)' }, { transform: 'perspective(1100px) rotateY(-105deg)' }], o).finished, b.animate([{ transform: 'perspective(1100px) rotateY(0)' }, { transform: 'perspective(1100px) rotateY(105deg)' }], o).finished]); } L.hidden = true; L.innerHTML = ''; L.style.background = ''; L._put = null; }
+async function doorsOpen() { const L = $('#lock'); if (!calm() && await Promise.race([stageInit(), new Promise((z) => setTimeout(z, 8000))]) && G.ok) { $$(':scope>div', L).forEach((x) => { x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }); }); await stageGates(L); } else if (!calm()) { const bg = getComputedStyle(L).background; const mk = (c) => { const d = document.createElement('div'); d.className = 'leaf ' + c; d.style.boxShadow = 'inset 0 0 0 2px var(--a)'; L.append(d); return d; }; const a = mk('a'), b = mk('b'); $$(':scope>div:not(.leaf)', L).forEach((x) => { x.style.visibility = 'hidden'; }); L.style.background = 'none'; const o = { duration: 1300, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'both' }; await Promise.all([a.animate([{ transform: 'perspective(1100px) rotateY(0)' }, { transform: 'perspective(1100px) rotateY(-105deg)' }], o).finished, b.animate([{ transform: 'perspective(1100px) rotateY(0)' }, { transform: 'perspective(1100px) rotateY(105deg)' }], o).finished]); } L.hidden = true; L.innerHTML = ''; L.style.background = ''; L._put = null; }
+/* the opening: drops join into one ball, the app objects circle it in 3D and sink back in, the name appears, then the PIN or the doors. Plays on every fresh start; a tap skips ahead. */
+let opening = false;
+async function intro() {
+  const L = $('#lock'), D = new Drops(7), W = L.offsetWidth || innerWidth, H = L.offsetHeight || innerHeight, x = W / 2, cy = .43, y = H * cy; let skip, dead = false; const tap = new Promise((z) => { skip = () => { dead = true; z(); }; }), wait = (n) => Promise.race([tap, new Promise((z) => setTimeout(z, n))]);
+  L.innerHTML = '<div class="intro"><b class="iname">DailyHub</b></div>'; const I = $('.intro', L); L.onclick = skip; D.col = [.86, .42, .42]; D.to = [.86, .42, .42];
+  if (D.ok) { I.prepend(D.c); await frames2();
+    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 - 1.57, R = Math.max(W, H) * .62; D.add(x + Math.cos(a) * R, y + Math.sin(a) * R, x + Math.cos(a) * 74, y + Math.sin(a) * 74, 17); await wait(85); }
+    await wait(560); D.melt(x, y, 46); await wait(420); }
+  if (!dead && await Promise.race([stageInit(), tap, new Promise((z) => setTimeout(z, 6000))]) && G.ok) try { await stageOrbit(L, cy, () => dead); } catch {}
+  if (!dead) D.b.forEach((b) => { b.vr = 55; b.w = 1.4; });
+  I.classList.add('on'); await wait(950); L.onclick = null;
+  if (db.pin) { await I.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, fill: 'forwards' }).finished; return lockApp(); } await doorsOpen();
+}
 function lockApp() { const L = $('#lock'); L.hidden = false; pinPad(L, 'Enter your PIN', 4, async (p) => await pinHash(p, db.pin.s) === db.pin.h, doorsOpen); }
 function setPin() { const L = $('#lock'); let f = null; L.hidden = false; pinPad(L, 'Choose a 4-digit PIN', 4, async (p) => { if (!f) { f = p; return 'again'; } if (f !== p) { f = null; return false; } const s = b64(crypto.getRandomValues(new Uint8Array(16))); db.pin = { s, h: await pinHash(p, s) }; save(); return true; }, doorsOpen); }
 
 /* weather and rates */
-ACT.wx = () => { if (!navigator.geolocation) return toast('Location is not available'); toast('Checking the weather…'); navigator.geolocation.getCurrentPosition((p) => { db.at = [+p.coords.latitude.toFixed(2), +p.coords.longitude.toFixed(2)]; wx(true); }, () => toast('Allow location to see the weather'), { timeout: 10000, maximumAge: 6e5 }); };
+ACT.wx = () => { if (!navigator.geolocation) return toast('Location is not available'); toast('Checking the weather…'); navigator.geolocation.getCurrentPosition((p) => { db.at = [+p.coords.latitude.toFixed(2), +p.coords.longitude.toFixed(2)]; wx(true); }, () => city(), { timeout: 10000, maximumAge: 6e5 }); };
+/* no location allowed: use a town name instead */
+const city = () => sheet('Weather for', [{ k: 'c', l: 'Your town', v: db.town || '', req: 1 }], async (v) => { try { const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(v.c)}`)).json(), r = j.results && j.results[0]; if (!r) return toast('Town not found. Check the spelling.'); db.town = r.name; db.at = [+r.latitude.toFixed(2), +r.longitude.toFixed(2)]; save(); wx(true); } catch { toast('Weather needs internet'); } });
+/* first open: ask for the location once, so the weather is there by itself */
+function live() { metal(); if (db.at) return wx(); if (db.locAsked || !navigator.geolocation) return; db.locAsked = 1; save(); navigator.geolocation.getCurrentPosition((p) => { db.at = [+p.coords.latitude.toFixed(2), +p.coords.longitude.toFixed(2)]; save(); wx(); }, () => {}, { timeout: 15000, maximumAge: 6e5 }); }
 async function wx(loud) { if (!db.at) return; try { const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${db.at[0]}&longitude=${db.at[1]}&current=temperature_2m,weather_code,is_day&daily=precipitation_probability_max&timezone=auto&forecast_days=1`)).json(); db.wx = { t: Math.round(j.current.temperature_2m), c: j.current.weather_code, day: j.current.is_day, p: j.daily.precipitation_probability_max[0] || 0 }; save(); if (!cur && tab === 'Home') home(); } catch { if (loud) toast('Weather needs internet'); } }
-ACT.rates = () => sheet('Today’s rate', [{ k: 'gold', l: 'Gold, 1 gram', type: 'number', v: db.rates.gold || '' }, { k: 'silver', l: 'Silver, 1 gram', type: 'number', v: db.rates.silver || '' }], (v) => { for (const k of ['gold', 'silver']) if (v[k] && v[k] !== db.rates[k]) { db.rates[k + 'Prev'] = db.rates[k]; db.rates[k] = v[k]; } save(); home(); });
+/* gold and silver: live world price in rupees x a local factor (duty and shop margin). Typing your shop's rate corrects the factor. */
+const FAC = { gold: 1.073, silver: 1.295 };
+async function metal(loud) {
+  const r = db.rates; if (!loud && r.at && Date.now() - r.at < 6e5) return;
+  const one = async (k, sym) => { const ok = (v) => { if (!(v > 0)) throw 0; return v / 31.1035; }; try { return ok((await (await fetch(`https://api.gold-api.com/price/${sym}/INR`)).json()).price); } catch { const l = sym.toLowerCase(); return ok((await (await fetch(`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${l}.min.json`)).json())[l].inr); } };
+  try {
+    const [g, s] = await Promise.all([one('gold', 'XAU'), one('silver', 'XAG')]), d = ymd(); r.spot = { gold: g, silver: s }; r.at = Date.now(); r.log = r.log || {};
+    for (const k of ['gold', 'silver']) { r[k] = Math.round(r.spot[k] * ((r.f || {})[k] || FAC[k]) * (k === 'silver' ? 10 : 1)) / (k === 'silver' ? 10 : 1); const p = Object.keys(r.log).filter((x) => x < d).sort().at(-1); r[k + 'Prev'] = p ? r.log[p][k] * ((r.f || {})[k] || FAC[k]) : null; }
+    r.log[d] = r.spot; for (const x of Object.keys(r.log).sort().slice(0, -8)) delete r.log[x]; save(); if (!cur && tab === 'Home' && !editing && !busy) home();
+  } catch { if (loud) toast('Rates need internet'); }
+}
+ACT.rates = () => { const r = db.rates; metal(!r.spot); sheet('Today’s rate', [{ type: 'text!', l: `Live world price, brought close to the shop rate, before GST. ${r.at ? 'Updated ' + t12(hm(new Date(r.at))) + '. ' : ''}If your shop says something else, type it here and it stays matched from then on.` }, { k: 'gold', l: 'Gold 22K, 1 gram', type: 'number', v: r.gold || '' }, { k: 'silver', l: 'Silver, 1 gram', type: 'number', v: r.silver || '' }], (v) => { for (const k of ['gold', 'silver']) if (+v[k] && +v[k] !== r[k]) { r[k] = +v[k]; if (r.spot) { r.f = r.f || {}; r.f[k] = r[k] / r.spot[k]; } } save(); home(); }); };
 
 /* alerts while open */
 function alertOnce(k, t) { if (db.seen[k]) return; db.seen[k] = Date.now(); for (const x in db.seen) if (Date.now() - db.seen[x] > 6048e5) delete db.seen[x]; save(); toast(t); tick(1700); navigator.vibrate && navigator.vibrate([150, 80, 150]); if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) navigator.serviceWorker.ready.then((r) => r.showNotification('DailyHub', { body: t, icon: 'icon-192.png' })).catch(() => {}); }
@@ -135,12 +163,12 @@ function check() { const d = ymd(), h = hm(); db.rem.forEach((r) => { if (!r.ok 
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) { const f = ACT[b.dataset.a]; if (f) f(b.dataset.v, b); } else if (e.target.id === 'sheet') shut(); });
 document.addEventListener('input', (e) => { if (e.target.dataset.c === 'unit') unit(); });
 document.addEventListener('change', (e) => { if (e.target.dataset.c === 'lang') { ST[e.target.id === 'trL' ? 'tl' : 'tr'] = e.target.value; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cur === 'notes') noteKeep(); } else { check(); wx(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cur === 'notes') noteKeep(); } else { check(); wx(); metal(); } });
 addEventListener('pagehide', () => { if (cur === 'notes') noteKeep(); });
 
 if (!Array.isArray(db.home)) db.home = ['expenses', 'steps', 'water', 'reminders', 'calendar', 'medicine', 'bills', 'savings', 'habits', 'shopping', 'notes', 'workout', 'panchangam', 'fuel']; db.home = db.home.filter((k) => WID[k]);
-theme(); navInit(); home(); if (db.pin) lockApp();
-setTimeout(check, 1500); setInterval(check, 20000); wx();
-setTimeout(stageWarm, 500);
+theme(); navInit(); home(); if (calm()) { if (db.pin) lockApp(); } else { opening = true; $('#lock').hidden = false; stageInit(); intro().catch(() => { db.pin ? lockApp() : $('#lock').hidden = true; }).finally(() => { opening = false; live(); }); } if (calm()) live();
+setTimeout(check, 1500); setInterval(check, 20000); setInterval(() => { if (!document.hidden) { wx(); metal(); } }, 9e5);
+(async () => { await new Promise((z) => setTimeout(z, 500)); while (opening) await new Promise((z) => setTimeout(z, 150)); stageWarm(); })();
 if (window.speechSynthesis) speechSynthesis.getVoices();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

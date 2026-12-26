@@ -4,7 +4,8 @@ One app for notes, money, health, documents and reminders, with Nila as the voic
 
 - Data stays in the browser on your phone. Nothing is sent to this repository.
 - Vault and Passwords are encrypted (AES-GCM) with their own PIN.
-- Weather uses Open-Meteo, translation uses MyMemory.
+- Weather uses Open-Meteo, translation uses MyMemory, gold and silver use gold-api.com.
+- Smart Nila is optional: it uses your own Gemini key, kept only in your browser.
 
 | File | What it holds |
 | --- | --- |
