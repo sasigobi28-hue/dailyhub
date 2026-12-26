@@ -1,6 +1,6 @@
 /* Network first, so every update shows up; the saved copy is used only when offline. */
-const C = 'dailyhub-v1';
-const CORE = ['./', 'index.html', 'app.css', 'kit.js', 'motion.js', 'apps.js', 'nila.js', 'main.js', 'manifest.webmanifest', 'icon-192.png', 'vendor/pdf-lib.min.js'];
+const C = 'dailyhub-v2';
+const CORE = ['./', 'index.html', 'app.css', 'kit.js', 'motion.js', 'water.js', 'stage.js', 'apps.js', 'nila.js', 'main.js', 'manifest.webmanifest', 'icon-192.png', 'vendor/pdf-lib.min.js', 'vendor/three.min.js'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(C).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('dailyhub-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

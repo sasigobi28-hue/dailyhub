@@ -14,74 +14,112 @@ function rate(k) { const r = db.rates, v = r[k], p = r[k + 'Prev'], up = v && p 
 const togg = () => { const l = db.theme === 'light'; return `<button class="tg g" data-a="theme" role="switch" aria-checked="${!l}" aria-label="Dark mode"><span class="kn">${l ? '<svg viewBox="0 0 24 24" class="ic"><path d="M12 8a4 4 0 1 0 .01 0z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.500 1.500 M17.500 17.500L19 19 M5 19l1.500-1.500 M17.500 6.500L19 5"/></svg>' : '<svg viewBox="0 0 24 24" class="ic"><path d="M19 14a8 8 0 1 1-9-10 6.500 6.500 0 0 0 9 10z"/></svg>'}</span><span class="tx">${l ? 'Light' : 'Dark'}</span></button>`; };
 
 function homeHtml() {
-  const B = brief().slice(0, 3), out = sum(within(range('day')), 'out'), st = (db.steps[ymd()] || 0) + run.st, a = drunk(), pin = db.notes.filter((n) => n.pin), last = db.notes.at(-1), nr = remSort(db.rem.filter((r) => !r.ok))[0];
+  const B = brief().slice(0, 3), pin = db.notes.filter((n) => n.pin), last = db.notes.at(-1);
   return `<div class="r" style="align-items:flex-start"><div>${rate('gold')}${rate('silver')}</div><button class="wx" data-a="wx"><span><span class="dp" style="font-size:25px;line-height:1;display:block">${db.wx ? db.wx.t + '°' : '–'}</span><span class="lb">${db.wx ? (db.wx.p >= 50 && WX(db.wx.c) !== 'rain' ? 'Rain likely' : wxName(db.wx.c)[0]) : 'Tap for weather'}</span></span>${wxArt(db.wx)}</button></div>
   <div class="r">${togg()}<button class="nila g" id="nila" data-a="nila" aria-label="Talk to Nila"><span class="orb"></span><span class="t">Nila</span><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div>
   <div class="dp" style="font-size:24px">${greet()}${db.name ? ', ' + esc(db.name) : ''}</div>
   <button class="cd gt" data-a="open" data-v="brief"><div class="r"><span class="dp" style="font-size:22px">Today</span><span>${nice(ymd())}</span></div>${B.length ? B.map((b) => `<div class="r" style="margin-top:9px"><span>${esc(b[1])}</span><b style="flex:none">${b[2]}</b></div>`).join('') : '<p style="margin-top:9px">Nothing pending. Tap + to add your first item.</p>'}</button>
-  <div class="bento"><button class="cd tall" data-a="open" data-v="expenses" data-nav="Money"><div><span class="lb">Spent today</span><div class="dp num">${inr(out)}</div></div><svg viewBox="0 0 140 110" aria-hidden="true"><rect x="22" y="8" width="84" height="46" rx="4" fill="#F2A33C" transform="rotate(-8 60 30)"/><rect x="34" y="14" width="84" height="46" rx="4" fill="#B4BAAE"/><circle cx="76" cy="34" r="9" fill="none" stroke="#3C4239" stroke-width="1.500"/><path d="M8 40h118a8 8 0 0 1 8 8v48a10 10 0 0 1-10 10H18A10 10 0 0 1 8 96z" fill="var(--b)"/><path d="M14 46h114" stroke="var(--a)" stroke-dasharray="4 4"/><rect x="104" y="64" width="30" height="20" rx="10" fill="var(--a)"/></svg><span class="lb">${inr(sum(within(range('month')), 'out'))} this month</span></button>
-  <button class="cd" data-a="open" data-v="steps"><div class="r"><span class="lb">Steps</span><span style="width:26px;height:36px;margin:-4px 0 -8px">${MAN(st >= db.stepGoal ? '' : 'sit')}</span></div><div class="dp num" style="margin:4px 0 10px">${st.toLocaleString('en-IN')}</div><div class="bar"><i style="width:${Math.min(100, st / db.stepGoal * 100)}%"></i></div></button>
-  <button class="cd" data-a="open" data-v="water" style="min-height:124px"><svg class="wt" viewBox="0 0 640 90" preserveAspectRatio="none" style="height:${12 + Math.min(1, a / db.waterGoal) * 50}%" aria-hidden="true"><path d="M0 14q40-16 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0V90H0z" fill="#7CCBF2" opacity=".55"/><path d="M0 22q40 14 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0V90H0z" fill="#2B8FD0" opacity=".88"/></svg><div style="position:relative"><span class="lb">Water</span><div class="dp num">${(a / 1000).toFixed(1)} L</div></div></button>
-  <button class="cd" data-a="open" data-v="reminders"><span class="lb">Next reminder</span><div style="margin-top:4px;overflow:hidden;text-overflow:ellipsis">${nr ? esc(nr.n) : 'None'}</div></button><button class="cd" data-a="open" data-v="medicine"><span class="lb">Medicine</span><div style="margin-top:4px">${(() => { const n = db.meds.flatMap((m) => m.h.filter((h) => !db.medlog[mKey(m, h)])).sort()[0]; return n ? t12(n) : db.meds.length ? 'All taken' : 'Not set'; })()}</div></button></div>
-  <div class="g2">${(pin.length ? pin : last ? [last] : [{ t: 'Sticky note', b: 'Pin a note and it shows here.' }]).slice(0, 4).map((n) => `<button class="stick" data-a="open" data-v="notes"><b>${esc(n.t)}</b><div>${esc((n.b || '').slice(0, 70))}</div></button>`).join('')}</div>
-  <button class="btn q g" data-a="settings">${ic('gear')}Settings</button>`;
+  ${editing ? `<div class="r"><b>Your widgets</b><button class="btn" data-a="edit">Done</button></div>` : ''}<div class="wd ${editing ? 'ed' : ''}">${db.home.map((k, i) => widget(k, i)).join('')}</div>
+  ${editing ? `<b>Add more</b><div class="apps">${APPS.filter(([k]) => !db.home.includes(k)).map(([k, n]) => `<button class="app" data-a="wPlus" data-v="${k}"><span class="g">${icon3(k)}</span><span>+ ${n}</span></button>`).join('') || '<span class="lb">Everything is on your home</span>'}</div>` : `<div class="g2">${(pin.length ? pin : last ? [last] : []).slice(0, 4).map((n) => `<button class="stick" data-a="open" data-v="notes"><b>${esc(n.t)}</b><div>${esc((n.b || '').slice(0, 70))}</div></button>`).join('')}</div>
+  <div class="g2"><button class="btn q g" data-a="edit">${ic('edit')}Widgets</button><button class="btn q g" data-a="settings">${ic('gear')}Settings</button></div>`}`;
 }
-const appsHtml = () => `<div class="hd"><h1 class="dp" style="font-size:31px">Everything</h1><span class="lb">${APPS.length} apps</span>${togg()}</div><div class="apps">${APPS.map(([k, n]) => `<button class="app" data-a="open" data-v="${k}"><span class="g">${ic(k)}</span><span>${n}</span></button>`).join('')}</div>`;
-const addHtml = () => `<div class="hd"><h1 class="dp" style="font-size:31px">Add new</h1></div><div class="g2">${[['notes', 'Note', 'noteNew'], ['expenses', 'Expense', 'txNew:out'], ['reminders', 'Reminder', 'remNew'], ['water', 'Water', 'wOther'], ['shopping', 'Shopping item', 'shopNew'], ['calendar', 'Event', 'evNew']].map(([k, n, a]) => `<button class="cd" data-a="quick" data-v="${k}|${a}" style="height:112px;display:flex;flex-direction:column;justify-content:space-between"><span class="ac">${ic(k)}</span><b>${n}</b></button>`).join('')}</div><button class="cd gt r" data-a="nila"><span>Or just say it to Nila<br><b>“Spent 200 on petrol”</b></span>${ic('mic')}</button>`;
-function home() { const T = $('#tab'), y = T.scrollTop; T.innerHTML = tab === 'Apps' ? appsHtml() : tab === 'Add' ? addHtml() : homeHtml(); T.scrollTop = y; }
+/* one widget per app: [big text, small line, progress 0..1 or null] */
+const WID = {
+  expenses: () => [inr(sum(within(range('day')), 'out')), 'spent today'], steps: () => { const n = (db.steps[ymd()] || 0) + run.st; return [n.toLocaleString('en-IN'), 'steps', n / db.stepGoal]; }, water: () => [(drunk() / 1000).toFixed(1) + ' L', `of ${db.waterGoal / 1000} L`],
+  reminders: () => { const r = remSort(db.rem.filter((x) => !x.ok))[0]; return r ? [t12(r.h), r.n] : ['None', 'to remind']; }, medicine: () => { const n = db.meds.flatMap((m) => m.h.filter((h) => !db.medlog[mKey(m, h)])).sort()[0]; return [n ? t12(n) : db.meds.length ? 'All taken' : 'Not set', 'medicine']; },
+  calendar: () => { const e = eventsOn(ymd())[0]; return [new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), e ? e.n : 'Free day']; }, bills: () => { const b = db.bills.filter((x) => !isPaid(x)).sort((a, c) => nextDue(a).localeCompare(nextDue(c)))[0]; return b ? [inr(b.a), `${b.n}, ${nice(nextDue(b))}`] : [db.bills.length ? 'All paid' : 'No bills', 'this month']; },
+  savings: () => { const j = db.jars[0]; return j ? [Math.round(Math.min(1, j.s / j.g) * 100) + '%', j.n, j.s / j.g] : ['Start', 'a savings jar']; }, habits: () => { const h = db.habits, d = h.filter((x) => x.log[ymd()]).length; return h.length ? [`${d} of ${h.length}`, 'habits today', d / h.length] : ['Start', 'a habit']; }, shopping: () => { const n = db.shop.filter((x) => !x.ok).length; return [String(n), n === 1 ? 'item to buy' : 'items to buy']; },
+  notes: () => [String(db.notes.length), db.notes.length === 1 ? 'note' : 'notes'], workout: () => { const w = db.work, d = w.filter((x) => x.d === ymd()).length; return w.length ? [`${d} of ${w.length}`, 'exercises', d / w.length] : ['Plan', 'your workout']; }, panchangam: () => { const s = sky(), i = s.t % 15; return [i === 14 ? (s.t < 15 ? 'Pournami' : 'Amavasai') : TITHI[i], s.n]; }, fuel: () => { const a = db.fuel.at(-1); return a ? ['₹' + (a.a / a.l).toFixed(1), 'last litre'] : ['Fuel', 'add a fill']; },
+  vault: () => ['Locked', 'your cards'], passwords: () => ['Locked', 'passwords'], brief: () => [String(brief().length), 'things today'], translate: () => ['Translate', 'தமிழ், हिन्दी'], calculator: () => ['Calculator', 'and units'], nearby: () => ['Nearby', 'ATM, hospital'], tools: () => ['Tools', 'PDF, scan'], news: () => ['News', 'today'], sos: () => ['SOS', 'hold to alert'], backup: () => ['Backup', 'save a copy']
+};
+let editing = false, HT = null;
+function widget(k, i) {
+  const [a, b, p] = WID[k](), n = APPS.find((x) => x[0] === k)[1];
+  const body = `${k === 'water' ? '<span id="wt3"></span>' : ''}<span class="wr"><span class="wi">${icon3(k)}</span><span class="wx2"><span class="dp num">${esc(a)}</span><span class="lb">${esc(b)}</span></span></span>${p != null ? `<span class="bar"><i style="width:${Math.min(100, p * 100)}%"></i></span>` : ''}`;
+  return editing ? `<div class="cd w3">${body}<span class="we"><button data-a="wMove" data-v="${i}|-1" aria-label="Move ${n} earlier">${ic('back')}</button><button data-a="wMinus" data-v="${k}" aria-label="Remove ${n}">${ic('x')}</button><button data-a="wMove" data-v="${i}|1" aria-label="Move ${n} later">${ic('next')}</button></span></div>` : `<button class="cd w3" data-a="open" data-v="${k}" aria-label="${n}: ${esc(a)}, ${esc(b)}">${body}</button>`;
+}
+ACT.edit = () => { editing = !editing; home(); if (!editing) $('#tab').scrollTop = 0; };
+ACT.wPlus = (k) => { db.home.push(k); save(); home(); }; ACT.wMinus = (k) => { db.home = db.home.filter((x) => x !== k); save(); home(); };
+ACT.wMove = (v) => { const [i, d] = v.split('|').map(Number), j = i + d, h = db.home; if (j < 0 || j >= h.length) return; [h[i], h[j]] = [h[j], h[i]]; save(); home(); };
+function homeWater() { const e = $('#wt3'); if (!e || calm()) return; if (!HT) { HT = new Tank('wt2'); HT.scale = 2.6; } if (!HT.ok) return; HT.to = .1 + Math.min(1, drunk() / db.waterGoal) * .28; if (!HT.L) HT.L = HT.to; e.append(HT.c); HT.start(); }
+const appsHtml = () => `<div class="hd"><h1 class="dp" style="font-size:31px">Everything</h1><span class="lb">${APPS.length} apps</span></div><div class="apps">${APPS.map(([k, n]) => `<button class="app" data-a="open" data-v="${k}"><span class="g">${icon3(k)}</span><span>${n}</span></button>`).join('')}</div>`;
+const addHtml = () => `<div class="hd"><h1 class="dp" style="font-size:31px">Add new</h1></div><div class="g2">${[['notes', 'Note', 'noteNew'], ['expenses', 'Expense', 'txNew:out'], ['reminders', 'Reminder', 'remNew'], ['water', 'Water', 'wOther'], ['shopping', 'Shopping item', 'shopNew'], ['calendar', 'Event', 'evNew']].map(([k, n, a]) => `<button class="cd" data-a="quick" data-v="${k}|${a}" style="height:112px;display:flex;flex-direction:column;justify-content:space-between"><span class="ac">${icon3(k)}</span><b>${n}</b></button>`).join('')}</div><button class="cd gt r" data-a="nila"><span>Or just say it to Nila<br><b>“Spent 200 on petrol”</b></span>${ic('mic')}</button>`;
+function home() { const T = $('#tab'), y = T.scrollTop; T.innerHTML = tab === 'Apps' ? appsHtml() : tab === 'Add' ? addHtml() : homeHtml(); T.scrollTop = y; if (tab === 'Home') homeWater(); }
 function draw() { if (!cur) return home(); const P = $('#page'), y = P.scrollTop, p = PAGES[cur]; if (p.off && P.dataset.k === cur && cur === 'water') p.off(); P.innerHTML = p.html(); P.dataset.k = cur; P.scrollTop = y; p.on && p.on(); }
 
 async function openPage(k, el, silent) {
   if (busy || cur === k || !PAGES[k]) return; busy = true;
   const P = $('#page'), was = cur; if (was) PAGES[was].off && PAGES[was].off();
-  rectOf = el ? el.getBoundingClientRect() : null; cur = k; P.hidden = false; P.scrollTop = 0; P.dataset.k = ''; ST.day = ymd(); ST.mon = ymd().slice(0, 7) + '-01'; draw(); navTo(k === 'expenses' ? 'Money' : k === 'vault' ? 'Vault' : 'Apps');
+  rectOf = el ? el.getBoundingClientRect() : null; cur = k; P.hidden = false; P.scrollTop = 0; P.dataset.k = ''; ST.day = ymd(); ST.mon = ymd().slice(0, 7) + '-01'; draw();
   if (!was && !silent) history.pushState({ p: 1 }, ''); $('#tab').inert = true;
-  try { await play(k, rectOf, false); } finally { busy = false; }
+  try { const go = play(k, rectOf, false); frames2().then(() => navTo(k === 'expenses' ? 'Money' : k === 'vault' ? 'Vault' : 'Apps')); await go; $('#tab').style.visibility = 'hidden'; HT && HT.stop(); } finally { busy = false; }
 }
 async function closePage() {
   if (busy || !cur) return; busy = true; const k = cur;
-  try { if (BOX[k]) await door(true, k === 'passwords'); PAGES[k].off && PAGES[k].off(); home(); await play(k, rectOf, true); } finally { cur = null; $('#page').hidden = true; $('#page').innerHTML = ''; $('#tab').inert = false; busy = false; home(); navTo(tab); }
+  const T = $('#tab'), P = $('#page');
+  try {
+    if (BOX[k]) await door(true, k === 'passwords');
+    PAGES[k].off && PAGES[k].off(); cur = null; home(); T.style.visibility = '';
+    const go = play(k, rectOf, true, () => { P.hidden = true; }); frames2().then(() => navTo(tab)); await go;
+  } finally { cur = null; T.style.visibility = ''; P.hidden = true; P.innerHTML = ''; T.inert = false; busy = false; }
 }
-const pageAnim = (kind, rev) => { if (calm()) return Promise.resolve(); return $('#page').animate(rev ? [{ transform: 'none' }, { transform: 'perspective(1300px) rotateY(55deg) scale(.5)', opacity: 0 }] : [{ transform: 'perspective(1300px) rotateY(75deg) scale(.45)', transformOrigin: 'left center' }, { transform: 'none', transformOrigin: 'left center' }], { duration: rev ? 320 : 560, easing: 'cubic-bezier(.3,.8,.2,1)' }).finished.catch(() => {}); };
+const pageAnim = (kind, rev) => { if (!calm()) return run3d([[$('#page'), (t) => { const p = part(t, 0, 1); return { transform: `perspective(1500px) rotateY(${mix(70, 0, p)}deg) scale(${mix(.55, 1, p)})`, transformOrigin: '0 50%', opacity: part(t, 0, .4) }; }]], rev ? 620 : 850, rev); if (calm()) return Promise.resolve(); return $('#page').animate(rev ? [{ transform: 'none' }, { transform: 'perspective(1300px) rotateY(55deg) scale(.5)', opacity: 0 }] : [{ transform: 'perspective(1300px) rotateY(75deg) scale(.45)', transformOrigin: 'left center' }, { transform: 'none', transformOrigin: 'left center' }], { duration: rev ? 320 : 560, easing: 'cubic-bezier(.3,.8,.2,1)' }).finished.catch(() => {}); };
 ACT.open = (k, el) => openPage(k, el);
 ACT.close = () => { if (cur) history.back(); };
 ACT.quick = async (v, el) => { const [k, a] = v.split('|'), [n, x] = a.split(':'); await openPage(k, el); ACT[n](x); };
 ACT.nav = async (n) => {
   if (busy) return; if (n === 'Money' || n === 'Vault') return openPage(n === 'Money' ? 'expenses' : 'vault', $(`#nav [data-v=${n}]`));
-  const same = tab === n; tab = n; $('#tab').scrollTop = 0; if (cur) { navTo(n); home(); return history.back(); } navTo(n); home(); if (!same && !calm()) $('#tab').animate([{ transform: 'perspective(1200px) rotateY(-32deg) scale(.92)', opacity: .3, transformOrigin: 'left center' }, { transform: 'none', opacity: 1, transformOrigin: 'left center' }], { duration: 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  const same = tab === n, was = tab; tab = n; if (cur) { $('#tab').scrollTop = 0; return history.back(); } if (same) { navTo(n); return home(); } tabTurn(n, was);
 };
+/* Apps: every icon bursts out of the menu ball and flies to its place. Home and Add rise gently. */
+async function tabTurn(n) {
+  const T = $('#tab'); editing = false; if (calm()) { T.scrollTop = 0; navTo(n); return home(); }
+  busy = true; const o = T.cloneNode(true), y = T.scrollTop; o.removeAttribute('id'); o.className = 'tabv'; $$('[id]', o).forEach((e) => e.removeAttribute('id')); $$('.kn', o).forEach((e) => { e.style.viewTransitionName = 'none'; });
+  T.after(o); o.scrollTop = y; o.style.zIndex = 0; home(); T.scrollTop = 0; navTo(n); T.style.background = 'none'; T.style.zIndex = 1; T.style.position = 'absolute';
+  const R = $('#app').getBoundingClientRect(), H = R.height, J = [[o, (t) => ({ opacity: 1 - part(t, 0, .42), transform: `scale(${mix(1, .96, part(t, 0, .5))})` })]], bg = document.createElement('div'); bg.className = 'tabv'; bg.style.zIndex = 0; o.before(bg);
+  if (n === 'Apps') {
+    const N = $('#nav').getBoundingClientRect(), bx = N.left - R.left + NX[1], by = N.top - R.top + 28;
+    $$('.app', T).forEach((e, i) => { const r = e.getBoundingClientRect(), dx = bx - (r.left - R.left + r.width / 2), dy = by - (r.top - R.top + r.height / 2), a = .06 + (23 - i) * .013, b = a + .6, s = dx > 0 ? -1 : 1; J.push([e, (t) => { const u = clamp((t - a) / (b - a)), p = soft(Math.min(1, u * 1.04)), z = Math.sin(p * Math.PI); return { transform: `perspective(900px) translate3d(${dx * (1 - p) + s * z * 46}px,${dy * (1 - p) - z * 34}px,${z * 260}px) rotateX(${z * -24}deg) rotateY(${z * s * 26}deg) scale(${mix(.12, 1, p)})`, opacity: Math.min(1, u * 5) }; }]); });
+    J.push([$('.hd', T), (t) => ({ opacity: part(t, .3, .8) })]);
+  } else [...T.children].filter((e) => e.offsetHeight).slice(0, 14).forEach((e, i) => { const a = .04 + i * .045; J.push([e, (t) => { const p = part(t, a, a + .55); return { transform: `translate3d(0,${mix(46, 0, p)}px,0)`, opacity: p }; }]); });
+  try { await run3d(J, n === 'Apps' ? 1250 : 900, false, () => { o.remove(); bg.remove(); }); } finally { o.remove(); bg.remove(); T.style.background = T.style.zIndex = T.style.position = ''; busy = false; }
+}
 addEventListener('popstate', () => { if (!$('#sheet').hidden) { shut(); if (cur) history.pushState({ p: 1 }, ''); return; } if (cur === 'notes' && ST.note) { history.pushState({ p: 1 }, ''); return ACT.noteSave(); } if (cur) closePage(); });
 ACT.shut = shut;
 
 /* theme spreads from the button across the screen */
 ACT.theme = (_, el) => {
   const to = db.theme === 'light' ? 'dark' : 'light', r = el.getBoundingClientRect(), k = $('.kn', el).getBoundingClientRect(), x = k.left + k.width / 2, y = k.top + k.height / 2, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  const set = () => { db.theme = to; save(); theme(); home(); };
+  const set = () => { db.theme = to; save(); theme(); el.outerHTML = togg(); };
   if (calm()) return set();
-  if (document.startViewTransition) { const v = document.startViewTransition(set); return v.ready.then(() => document.documentElement.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] }, { duration: 750, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {}); }
+  if (document.startViewTransition) { const v = document.startViewTransition(set); return v.ready.then(() => document.documentElement.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] }, { duration: 1200, easing: 'cubic-bezier(.55,0,.15,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {}); }
   const A = $('#app').getBoundingClientRect(), d = document.createElement('div'); d.style.cssText = `position:absolute;z-index:11;left:${x - A.left - R}px;top:${y - R}px;width:${2 * R}px;height:${2 * R}px;border-radius:50%;background:${to === 'dark' ? '#13070B' : '#FDF7F6'}`; $('#app').append(d);
-  d.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-in', fill: 'both' }).finished.then(() => { set(); return d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'both' }).finished; }).then(() => d.remove());
+  d.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 900, easing: 'cubic-bezier(.55,0,.3,1)', fill: 'both' }).finished.then(() => { set(); return d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'both' }).finished; }).then(() => d.remove());
 };
 function theme() { document.documentElement.dataset.theme = db.theme; const m = $('meta[name=theme-color]'); if (m) m.content = db.theme === 'light' ? '#FDF7F6' : '#13070B'; }
 
 /* PIN pad: boxes join into one, tick, then the doors part */
 function pinPad(el, msg, len, check, done) {
-  let v = '', lock = false, fails = 0; const w = len === 6 ? 44 : 58, gap = (300 - w * len) / (len - 1);
-  el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:22px"><div class="pin">${Array.from({ length: len }, (_, i) => `<div class="bx g" style="left:${i * (w + gap)}px;width:${w}px"></div>`).join('')}<div class="tk">${ic('check')}</div><div class="ms" role="status">${msg}</div></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, 'x'].map((k) => k === '' ? '<span></span>' : `<button class="g" data-k="${k}" ${k === 'x' ? 'aria-label="Delete"' : ''}>${k === 'x' ? ic('del') : k}</button>`).join('')}</div></div>`;
-  const pin = $('.pin', el), ms = $('.ms', el), show = () => $$('.bx', el).forEach((b, i) => { b.classList.toggle('f', i < v.length); b.textContent = i < v.length ? '•' : ''; });
+  let v = '', lock = false, fails = 0; const w = len === 6 ? 44 : 58, gap = (300 - w * len) / (len - 1), D = calm() ? { ok: false } : new Drops(len);
+  el.innerHTML = `<div class="pw"><div class="pin">${Array.from({ length: len }, (_, i) => `<div class="bx g" style="left:${i * (w + gap)}px;width:${w}px"></div>`).join('')}<div class="tk">${ic('check')}</div><div class="ms" role="status">${msg}</div></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, 'x'].map((k) => k === '' ? '<span></span>' : `<button class="g" data-k="${k}" ${k === 'x' ? 'aria-label="Delete"' : ''}>${k === 'x' ? ic('del') : k}</button>`).join('')}</div></div>`;
+  const pin = $('.pin', el), ms = $('.ms', el), box = $$('.bx', el), W = $('.pw', el); if (D.ok) { W.append(D.c); pin.classList.add('liq'); }
+  const at = (e) => { const a = W.getBoundingClientRect(), b = e.getBoundingClientRect(); return [b.left - a.left + b.width / 2, b.top - a.top + b.height / 2]; };
+  const wob = (e) => e && e.animate([{ transform: 'none' }, { transform: 'scale(1.16,.82) translateY(5px)' }, { transform: 'scale(.9,1.13) translateY(-4px)' }, { transform: 'scale(1.07,.94) translateY(1px)' }, { transform: 'scale(.98,1.02)' }, { transform: 'none' }], { duration: 620, easing: 'ease-out' });
+  const show = () => { if (!D.ok) box.forEach((b, i) => { b.classList.toggle('f', i < v.length); b.textContent = i < v.length ? '•' : ''; }); };
+  const wait = (n) => new Promise((z) => setTimeout(z, n));
   const put = async (k) => {
-    if (lock || !el.isConnected) return; pin.classList.remove('bad');
-    if (k === 'x') v = v.slice(0, -1); else if (v.length < len) v += k; show();
-    if (v.length < len) return; lock = true; const r = await check(v);
-    if (r === 'again') { v = ''; lock = false; ms.textContent = 'Enter it once more'; return show(); }
-    if (r === true) { pin.classList.add('ok'); ms.textContent = 'Verified'; tick(1500); await new Promise((z) => setTimeout(z, calm() ? 150 : 1000)); return done(); }
-    fails++; pin.classList.add('bad'); navigator.vibrate && navigator.vibrate(120); ms.textContent = 'Wrong PIN, try again'; setTimeout(() => { v = ''; lock = false; pin.classList.remove('bad'); show(); }, fails > 4 ? 5000 : 650);
+    if (lock || !el.isConnected) return; const key = $(`[data-k="${k}"]`, el); wob(key);
+    if (k === 'x') { if (v) { v = v.slice(0, -1); D.ok && D.pop(); } } else if (v.length < len) { const i = v.length; v += k; if (D.ok) { const [x, y] = at(key), [tx, ty] = at(box[i]); D.add(x, y, tx, ty, len === 6 ? 13 : 16, () => { wob(box[i]); tick(900 + i * 90); }); } } show();
+    if (v.length < len) return; lock = true; const [r] = await Promise.all([check(v), wait(D.ok ? 780 : 0)]);
+    if (r === 'again') { D.ok && D.spill(); await wait(260); v = ''; lock = false; ms.textContent = 'Enter it once more'; return show(); }
+    if (r === true) { pin.classList.add('ok'); const [x, y] = at(pin); if (D.ok) { D.melt(x, y - 41, 33); await wait(560); D.to = [.16, .74, .38]; await wait(330); } pin.classList.add('tkd'); ms.textContent = 'Verified'; tick(1500); await wait(calm() ? 150 : 900); return done(); }
+    fails++; if (D.ok) D.to = [.86, .2, .27]; pin.classList.add('bad'); navigator.vibrate && navigator.vibrate([60, 40, 60]); ms.textContent = 'Wrong PIN, try again'; await wait(560); D.ok && D.spill(); await wait(fails > 4 ? 5000 : 420); D.to = [.17, .58, .86]; v = ''; lock = false; pin.classList.remove('bad'); show();
   };
   el.onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) put(b.dataset.k); };
   el._put = put;
 }
 addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const p = !$('#lock').hidden ? $('#lock') : $('#boxPin'); if (p && p._put) { if (/^\d$/.test(e.key)) p._put(e.key); if (e.key === 'Backspace') p._put('x'); } if (e.key === 'Escape' && !$('#sheet').hidden) shut(); });
-async function doorsOpen() { const L = $('#lock'); if (!calm()) { const bg = getComputedStyle(L).background; const mk = (c) => { const d = document.createElement('div'); d.className = 'leaf ' + c; d.style.boxShadow = 'inset 0 0 0 2px var(--a)'; L.append(d); return d; }; const a = mk('a'), b = mk('b'); $$(':scope>div:not(.leaf)', L).forEach((x) => { x.style.visibility = 'hidden'; }); L.style.background = 'none'; const o = { duration: 850, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'both' }; await Promise.all([a.animate([{ transform: 'perspective(1100px) rotateY(0)' }, { transform: 'perspective(1100px) rotateY(-105deg)' }], o).finished, b.animate([{ transform: 'perspective(1100px) rotateY(0)' }, { transform: 'perspective(1100px) rotateY(105deg)' }], o).finished]); } L.hidden = true; L.innerHTML = ''; L.style.background = ''; L._put = null; }
+async function doorsOpen() { const L = $('#lock'); if (!calm() && G.ready && await G.ready && G.ok) { $$(':scope>div', L).forEach((x) => { x.style.visibility = 'hidden'; }); await stageGates(L); } else if (!calm()) { const bg = getComputedStyle(L).background; const mk = (c) => { const d = document.createElement('div'); d.className = 'leaf ' + c; d.style.boxShadow = 'inset 0 0 0 2px var(--a)'; L.append(d); return d; }; const a = mk('a'), b = mk('b'); $$(':scope>div:not(.leaf)', L).forEach((x) => { x.style.visibility = 'hidden'; }); L.style.background = 'none'; const o = { duration: 1300, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'both' }; await Promise.all([a.animate([{ transform: 'perspective(1100px) rotateY(0)' }, { transform: 'perspective(1100px) rotateY(-105deg)' }], o).finished, b.animate([{ transform: 'perspective(1100px) rotateY(0)' }, { transform: 'perspective(1100px) rotateY(105deg)' }], o).finished]); } L.hidden = true; L.innerHTML = ''; L.style.background = ''; L._put = null; }
 function lockApp() { const L = $('#lock'); L.hidden = false; pinPad(L, 'Enter your PIN', 4, async (p) => await pinHash(p, db.pin.s) === db.pin.h, doorsOpen); }
 function setPin() { const L = $('#lock'); let f = null; L.hidden = false; pinPad(L, 'Choose a 4-digit PIN', 4, async (p) => { if (!f) { f = p; return 'again'; } if (f !== p) { f = null; return false; } const s = b64(crypto.getRandomValues(new Uint8Array(16))); db.pin = { s, h: await pinHash(p, s) }; save(); return true; }, doorsOpen); }
 
@@ -100,7 +138,9 @@ document.addEventListener('change', (e) => { if (e.target.dataset.c === 'lang') 
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cur === 'notes') noteKeep(); } else { check(); wx(); } });
 addEventListener('pagehide', () => { if (cur === 'notes') noteKeep(); });
 
+if (!Array.isArray(db.home)) db.home = ['expenses', 'steps', 'water', 'reminders', 'calendar', 'medicine', 'bills', 'savings', 'habits', 'shopping', 'notes', 'workout', 'panchangam', 'fuel']; db.home = db.home.filter((k) => WID[k]);
 theme(); navInit(); home(); if (db.pin) lockApp();
 setTimeout(check, 1500); setInterval(check, 20000); wx();
+setTimeout(stageWarm, 500);
 if (window.speechSynthesis) speechSynthesis.getVoices();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

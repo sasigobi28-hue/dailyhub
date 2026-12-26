@@ -9,9 +9,11 @@ One app for notes, money, health, documents and reminders, with Nila as the voic
 | File | What it holds |
 | --- | --- |
 | `apps.js` | All 24 features |
-| `motion.js` | 3D open and close motion, the menu ball |
+| `stage.js` | The 3D scenes (three.js), one per app |
+| `water.js` | Moving water and the liquid PIN drops |
+| `motion.js` | Motion helpers, the menu ball |
 | `nila.js` | Voice commands in Tamil and English |
 | `main.js` | Home, lock, theme, alerts |
 | `kit.js` | Storage, encryption, icons, forms |
 
-Libraries: [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0).
+Libraries: [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0), [three.js](https://github.com/mrdoob/three.js) (MIT).

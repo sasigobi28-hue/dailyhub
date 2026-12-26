@@ -84,7 +84,11 @@ function sheet(title, fields, cb, ok = 'Save') {
   };
   const first = $('input:not([type=date]):not([type=time]):not([type=file]),textarea', el); first && first.focus();
 }
-function shut() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
+function shut() {
+  const s = $('#sheet'); if (s.hidden) return;
+  if (!calm()) { const g = document.createElement('div'); g.className = 'sheetv'; g.inert = true; g.style.animation = 'none'; g.style.pointerEvents = 'none'; while (s.firstChild) g.append(s.firstChild); $('#app').append(g); const f = g.firstElementChild; if (f) f.style.animation = 'none'; g.animate([{ backgroundColor: 'rgba(10,2,5,.55)' }, { backgroundColor: 'rgba(10,2,5,0)' }], { duration: 380, fill: 'both' }); (f || g).animate([{ transform: 'none' }, { transform: 'translateY(105%)' }], { duration: 400, easing: 'cubic-bezier(.5,0,.6,.3)', fill: 'both' }).finished.catch(() => {}).then(() => g.remove()); }
+  s.hidden = true; s.innerHTML = '';
+}
 const ask = (q, ok, cb) => sheet(q, [], cb, ok);
 
 /* ---- files ---- */

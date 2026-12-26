@@ -16,16 +16,18 @@
 <body>
 <div id="app">
   <main id="tab"></main>
-  <section id="page" hidden></section>
+  <div id="mask"><section id="page" hidden></section></div>
   <div id="actors" aria-hidden="true"></div>
   <nav id="nav" aria-label="Main menu"></nav>
-  <div id="sheet" hidden></div>
+  <div id="sheet" class="sheetv" hidden></div>
   <div id="lock" hidden></div>
   <canvas id="fx" aria-hidden="true"></canvas>
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 <script src="kit.js"></script>
+<script src="water.js"></script>
 <script src="motion.js"></script>
+<script src="stage.js"></script>
 <script src="apps.js"></script>
 <script src="nila.js"></script>
 <script src="main.js"></script>
