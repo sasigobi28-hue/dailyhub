@@ -100,37 +100,37 @@ function theme() { document.documentElement.dataset.theme = db.theme; const m = 
 
 /* PIN pad: boxes join into one, tick, then the doors part */
 function pinPad(el, msg, len, check, done) {
-  let v = '', lock = false, fails = 0; const w = len === 6 ? 44 : 58, gap = (300 - w * len) / (len - 1), D = calm() ? { ok: false } : new Drops(len);
+  let v = '', lock = false, fails = 0, last = 0; const w = len === 6 ? 44 : 58, gap = (300 - w * len) / (len - 1);
   el.innerHTML = `<div class="pw"><div class="pin">${Array.from({ length: len }, (_, i) => `<div class="bx g" style="left:${i * (w + gap)}px;width:${w}px"></div>`).join('')}<div class="tk">${ic('check')}</div><div class="ms" role="status">${msg}</div></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, 'x'].map((k) => k === '' ? '<span></span>' : `<button class="g" data-k="${k}" ${k === 'x' ? 'aria-label="Delete"' : ''}>${k === 'x' ? ic('del') : k}</button>`).join('')}</div></div>`;
-  const pin = $('.pin', el), ms = $('.ms', el), box = $$('.bx', el), W = $('.pw', el); if (D.ok) { W.append(D.c); pin.classList.add('liq'); }
-  const at = (e) => { const a = W.getBoundingClientRect(), b = e.getBoundingClientRect(); return [b.left - a.left + b.width / 2, b.top - a.top + b.height / 2]; };
-  const wob = (e) => e && e.animate([{ transform: 'none' }, { transform: 'scale(1.16,.82) translateY(5px)' }, { transform: 'scale(.9,1.13) translateY(-4px)' }, { transform: 'scale(1.07,.94) translateY(1px)' }, { transform: 'scale(.98,1.02)' }, { transform: 'none' }], { duration: 620, easing: 'ease-out' });
-  const show = () => { if (!D.ok) box.forEach((b, i) => { b.classList.toggle('f', i < v.length); b.textContent = i < v.length ? '•' : ''; }); };
-  const wait = (n) => new Promise((z) => setTimeout(z, n));
-  const put = async (k) => {
-    if (lock || !el.isConnected) return; const key = $(`[data-k="${k}"]`, el); wob(key);
-    if (k === 'x') { if (v) { v = v.slice(0, -1); D.ok && D.pop(); } } else if (v.length < len) { const i = v.length; v += k; if (D.ok) { const [x, y] = at(key), [tx, ty] = at(box[i]); D.add(x, y, tx, ty, len === 6 ? 13 : 16, () => { wob(box[i]); tick(900 + i * 90); }); } } show();
-    if (v.length < len) return; lock = true; const [r] = await Promise.all([check(v), wait(D.ok ? 780 : 0)]);
-    if (r === 'again') { D.ok && D.spill(); await wait(260); v = ''; lock = false; ms.textContent = 'Enter it once more'; return show(); }
-    if (r === true) { pin.classList.add('ok'); const [x, y] = at(pin); if (D.ok) { D.melt(x, y - 41, 33); await wait(560); D.to = [.16, .74, .38]; await wait(330); } pin.classList.add('tkd'); ms.textContent = 'Verified'; tick(1500); await wait(calm() ? 150 : 900); return done(); }
-    fails++; if (D.ok) D.to = [.86, .2, .27]; pin.classList.add('bad'); navigator.vibrate && navigator.vibrate([60, 40, 60]); ms.textContent = 'Wrong PIN, try again'; await wait(560); D.ok && D.spill(); await wait(fails > 4 ? 5000 : 420); D.to = [.17, .58, .86]; v = ''; lock = false; pin.classList.remove('bad'); show();
+  const pin = $('.pin', el), ms = $('.ms', el), box = $$('.bx', el), K = $('.keys', el), P = calm() ? { ok: false } : new Ripple(K), wait = (n) => new Promise((z) => setTimeout(z, n));
+  const show = () => box.forEach((b, i) => { const f = i < v.length; if (f && !b.classList.contains('f') && !calm()) b.animate([{ transform: 'scale(.86)' }, { transform: 'scale(1.07)' }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); b.classList.toggle('f', f); b.textContent = f ? '•' : ''; });
+  /* the boxes slide into one, and that one becomes the green Verified */
+  const join = async () => {
+    pin.classList.add('ok'); if (calm()) return; const c = 150 - w / 2, o = { duration: 760, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' };
+    await Promise.all(box.map((b, i) => { const x = c - i * (w + gap); return b.animate([{ transform: 'none' }, { transform: `translateX(${x * -.05}px)`, offset: .16 }, { transform: `translateX(${x}px)` }], o).finished; }));
+    box.forEach((b, i) => { if (i) b.style.visibility = 'hidden'; else b.textContent = ''; }); pin.classList.add('one'); const b = box[0], X = c; b.animate([{ transform: `translateX(${X}px) scale(1)` }, { transform: `translateX(${X}px) scale(1.22,.9)` }, { transform: `translateX(${X}px) scale(.96,1.1)` }, { transform: `translateX(${X}px) scale(1.12)` }], { duration: 460, easing: 'ease-out', fill: 'forwards' }); await wait(260);
   };
+  const put = async (k) => {
+    if (lock || !el.isConnected) return; if (P.ok && performance.now() - last > 700) P.key(k); last = 0;
+    if (k === 'x') v = v.slice(0, -1); else if (v.length < len) { v += k; tick(900 + v.length * 90); } show();
+    if (v.length < len) return; lock = true; const [r] = await Promise.all([check(v), wait(calm() ? 0 : 380)]);
+    if (r === 'again') { await wait(200); v = ''; lock = false; ms.textContent = 'Enter it once more'; return show(); }
+    if (r === true) { await join(); pin.classList.add('tkd'); ms.textContent = 'Verified'; tick(1500); await wait(calm() ? 150 : 850); await done(); if (P.end) P.end(); return; }
+    fails++; pin.classList.add('bad'); navigator.vibrate && navigator.vibrate([60, 40, 60]); ms.textContent = 'Wrong PIN, try again'; await wait(560 + (fails > 4 ? 5000 : 420)); v = ''; lock = false; pin.classList.remove('bad'); show();
+  };
+  K.onpointerdown = (e) => { const b = e.target.closest('[data-k]'); if (!b || !P.ok) return; const r = K.getBoundingClientRect(), z = K.offsetWidth / r.width; last = performance.now(); P.touch((e.clientX - r.left) * z, (e.clientY - r.top) * z); };
   el.onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) put(b.dataset.k); };
   el._put = put;
 }
 addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const p = !$('#lock').hidden ? $('#lock') : $('#boxPin'); if (p && p._put) { if (/^\d$/.test(e.key)) p._put(e.key); if (e.key === 'Backspace') p._put('x'); } if (e.key === 'Escape' && !$('#sheet').hidden) shut(); });
 async function doorsOpen() { const L = $('#lock'); if (!calm() && await Promise.race([stageInit(), new Promise((z) => setTimeout(z, 8000))]) && G.ok) { $$(':scope>div', L).forEach((x) => { x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }); }); await stageGates(L); } else if (!calm()) { const bg = getComputedStyle(L).background; const mk = (c) => { const d = document.createElement('div'); d.className = 'leaf ' + c; d.style.boxShadow = 'inset 0 0 0 2px var(--a)'; L.append(d); return d; }; const a = mk('a'), b = mk('b'); $$(':scope>div:not(.leaf)', L).forEach((x) => { x.style.visibility = 'hidden'; }); L.style.background = 'none'; const o = { duration: 1300, easing: 'cubic-bezier(.65,0,.2,1)', fill: 'both' }; await Promise.all([a.animate([{ transform: 'perspective(1100px) rotateY(0)' }, { transform: 'perspective(1100px) rotateY(-105deg)' }], o).finished, b.animate([{ transform: 'perspective(1100px) rotateY(0)' }, { transform: 'perspective(1100px) rotateY(105deg)' }], o).finished]); } L.hidden = true; L.innerHTML = ''; L.style.background = ''; L._put = null; }
-/* the opening: drops join into one ball, the app objects circle it in 3D and sink back in, the name appears, then the PIN or the doors. Plays on every fresh start; a tap skips ahead. */
+/* the opening: eight app objects come in from every side, circle once, and each one turns into a letter of DailyHub. Then the PIN, or the doors. Plays on every fresh start; a tap skips ahead. */
 let opening = false;
 async function intro() {
-  const L = $('#lock'), D = new Drops(7), W = L.offsetWidth || innerWidth, H = L.offsetHeight || innerHeight, x = W / 2, cy = .43, y = H * cy; let skip, dead = false; const tap = new Promise((z) => { skip = () => { dead = true; z(); }; }), wait = (n) => Promise.race([tap, new Promise((z) => setTimeout(z, n))]);
-  L.innerHTML = '<div class="intro"><b class="iname">DailyHub</b></div>'; const I = $('.intro', L); L.onclick = skip; D.col = [.86, .42, .42]; D.to = [.86, .42, .42];
-  if (D.ok) { I.prepend(D.c); await frames2();
-    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 - 1.57, R = Math.max(W, H) * .62; D.add(x + Math.cos(a) * R, y + Math.sin(a) * R, x + Math.cos(a) * 74, y + Math.sin(a) * 74, 17); await wait(85); }
-    await wait(560); D.melt(x, y, 46); await wait(420); }
-  if (!dead && await Promise.race([stageInit(), tap, new Promise((z) => setTimeout(z, 6000))]) && G.ok) try { await stageOrbit(L, cy, () => dead); } catch {}
-  if (!dead) D.b.forEach((b) => { b.vr = 55; b.w = 1.4; });
-  I.classList.add('on'); await wait(950); L.onclick = null;
+  const L = $('#lock'); let skip, dead = false; const tap = new Promise((z) => { skip = () => { dead = true; z(); }; }), wait = (n) => Promise.race([tap, new Promise((z) => setTimeout(z, n))]);
+  L.innerHTML = '<div class="intro"><b class="iname">DailyHub</b></div>'; const I = $('.intro', L); L.onclick = skip; let pic = false;
+  if (await Promise.race([stageInit(), tap, new Promise((z) => setTimeout(z, 7000))]) && G.ok && !dead) try { pic = await stageName(I, () => dead); } catch {}
+  if (!pic) I.classList.add('on'); await wait(pic ? 650 : 1000); L.onclick = null;
   if (db.pin) { await I.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, fill: 'forwards' }).finished; return lockApp(); } await doorsOpen();
 }
 function lockApp() { const L = $('#lock'); L.hidden = false; pinPad(L, 'Enter your PIN', 4, async (p) => await pinHash(p, db.pin.s) === db.pin.h, doorsOpen); }

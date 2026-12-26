@@ -106,12 +106,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--m)
 /* lock */
 #lock{position:absolute;inset:0;z-index:8;background:radial-gradient(circle at 50% 20%,var(--o1),transparent 50%),var(--s);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;overflow:hidden}
 .pin{position:relative;width:300px;height:140px}
-.pin .bx{position:absolute;top:0;width:58px;height:58px;border-radius:16px;display:grid;place-items:center;font-size:26px;transition:left .45s cubic-bezier(.5,0,.2,1),background .2s,transform .3s}
+.pin .bx{position:absolute;top:0;width:58px;height:58px;border-radius:16px;display:grid;place-items:center;font-size:26px;transition:background .2s}
 .pin .bx:nth-child(1){left:6px}.pin .bx:nth-child(2){left:83px}.pin .bx:nth-child(3){left:160px}.pin .bx:nth-child(4){left:237px}
 .pin .bx.f{background:var(--a);color:var(--on)}
-.pin.ok .bx{left:121px!important}
 .pin .tk{position:absolute;left:115px;top:-6px;width:70px;height:70px;border-radius:50%;background:var(--a);color:var(--on);display:grid;place-items:center;transform:scale(0);transition:transform .35s .4s cubic-bezier(.3,1.6,.5,1)}
-.pin.ok .tk{transform:scale(1)}
 .pin .ms{position:absolute;top:84px;width:100%;text-align:center}
 .pin.bad{animation:shk .4s}.pin.bad .bx{background:#C4384A;color:#fff}
 @keyframes shk{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
@@ -207,10 +205,10 @@ a.btn{color:var(--on);text-decoration:none}a.btn.q{color:var(--k)}
 .we{display:flex;justify-content:space-between;position:relative}.we button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--a);color:var(--on)}.we .ic{width:18px;height:18px}
 .ed .w3{animation:jig .32s ease-in-out infinite alternate}.ed .w3:nth-child(2n){animation-delay:-.16s}@keyframes jig{from{transform:rotate(-.7deg)}to{transform:rotate(.7deg)}}
 .tkc{position:absolute;inset:0;width:100%;height:100%}
-.pw{position:relative;display:flex;flex-direction:column;align-items:center;gap:22px;padding:34px 20px 20px}.drops{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-.pin.ok .bx{opacity:0;transition:left .7s cubic-bezier(.5,0,.2,1),opacity .5s .25s}.pin.ok .tk{transform:scale(0)}.pin.tkd .tk{transform:scale(1);transition:transform .45s cubic-bezier(.3,1.6,.5,1)}.pin .tk{z-index:3;background:#2FB866;color:#fff;transition:none}.pin.liq .tk{background:none;font-size:0}.pin.liq .tk .ic{width:34px;height:34px;stroke-width:3.4}
-.pin.liq.bad .bx{background:none}.pin.bad{animation:shk .5s}
+.pw{position:relative;display:flex;flex-direction:column;align-items:center;gap:22px;padding:34px 20px 20px}
+.keys{position:relative;touch-action:manipulation}.keys button{transition:transform .16s}.keys button:active{transform:scale(.95)}.rip{position:absolute;left:-40px;top:-40px;width:calc(100% + 80px);height:calc(100% + 80px);pointer-events:none;z-index:2}.rp button{color:transparent}
+.pin .tk{z-index:3;background:none;color:#fff;transform:scale(0)!important;transition:transform .45s cubic-bezier(.3,1.6,.5,1);left:115px;top:-6px}.pin .tk .ic{width:32px;height:32px;stroke-width:3}.pin.tkd .tk{transform:scale(1)!important}.pin.one .bx{background:#2FB866;transition:background .35s}.pin.bad{animation:shk .5s}
 .w3:has(#wt3){justify-content:flex-start;min-height:112px}
 
 /* opening */
-.intro{position:absolute;inset:0;z-index:1}.iname{position:absolute;left:0;right:0;top:calc(43% + 84px);text-align:center;font:500 40px/1.1 'Bodoni Moda',serif;color:var(--t);opacity:0;transform:translateY(16px);transition:opacity .7s,transform .9s cubic-bezier(.2,.8,.2,1)}.intro.on .iname{opacity:1;transform:none}
+.intro{position:absolute;inset:0;z-index:1}.iname{position:absolute;left:0;right:0;top:43%;text-align:center;font:500 40px/1.1 'Bodoni Moda',serif;color:var(--t);opacity:0;transform:translateY(16px);transition:opacity .7s,transform .9s cubic-bezier(.2,.8,.2,1)}.ipic{position:absolute;inset:0;width:100%;height:100%}.intro.on .iname{opacity:1;transform:none}

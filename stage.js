@@ -211,15 +211,27 @@ async function stageDoor(rev, wheels) {
     : (t) => { R.position.set(-G.W / 2, 0, -.1); R.scale.setScalar(G.W / 2.95 * 1.04); R.rotation.set(0, 0, 0); G.c.style.opacity = part(t, 0, .07); o.w.rotation.z = -part(t, .08, .5) * 7.4; o.b.forEach((b) => { b.position.x = mix(1.5, 1.22, part(t, .34, .5)); }); o.p.rotation.y = -part(t, .46, 1) * 1.72; };
   F(rev ? 1 : 0); G.r.render(S.s, G.cam); await frames2(); await film(wheels ? 2300 : 2700, rev, (t) => { F(t); G.r.render(S.s, G.cam); }); P.style.opacity = ''; G.c.remove(); $('#app').classList.remove('mv');
 }
-/* the opening: real app objects leave the ball, circle it once and sink back in */
-async function stageOrbit(L, cy, dead) {
-  const N = ['book', 'calendar', 'bell', 'jar', 'capsule', 'shackle', 'calculator', 'dumbbell'], app = $('#app'), s = new X.Scene(), key = new X.DirectionalLight(0xfff1e6, 3.1), rim = new X.DirectionalLight(0xffc3b4, 1.5); key.position.set(-3.2, 5, 6); key.castShadow = true; key.shadow.mapSize.set(512, 512); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 4, bottom: -4, near: .5, far: 20 }); key.shadow.bias = -.0006; key.shadow.normalBias = .02; rim.position.set(4, 2, -4); s.add(key, rim, new X.HemisphereLight(0xffe9e2, 0x3a1620, .55));
-  const it = []; for (const n of N) { if (dead()) return; const S = scene(n), R = S.root, h = new X.Group(), k = 1 / (S.o.size || 2.3); R.position.set(0, 0, 0); R.rotation.set(.18, -.42, 0); R.scale.setScalar(1); POSE[n] && POSE[n](S.o, R, S); R.scale.setScalar(k); R.position.multiplyScalar(k); h.add(R); s.add(h); it.push([S, h]); await new Promise(requestAnimationFrame); }
-  const back = () => { it.forEach(([S]) => { S.s.add(S.root); S.root.scale.setScalar(1); }); G.c.remove(); app.classList.remove('mv'); };
+/* a solid letter: slices of the glyph stacked front to back, gold sides and a rose face */
+function letter3(ch, px, cw) {
+  const g = new X.Group(), W = Math.ceil(cw + 40), H = Math.ceil(px * 1.5), t = tex(W, H, (x) => { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.fillStyle = '#fff'; x.font = `500 ${px}px "Bodoni Moda", serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText(ch, W / 2, H * .7); }), geo = new X.PlaneGeometry(W / px, H / px), n = 12;
+  const side = M(0xb97b36, .3, .9, { x: { alphaMap: t, alphaTest: .5, side: X.DoubleSide } }), face = M(0xffe3d8, .3, .15, { cc: 1, x: { alphaMap: t, alphaTest: .5, side: X.DoubleSide } }); for (let i = 0; i < n; i++) { const m = new X.Mesh(geo, i === n - 1 ? face : side); m.position.set(0, .7 - .5 - .22, (i / (n - 1) - .5) * .13); g.add(m); } return g;
+}
+async function stageName(I, dead) {
+  const N = ['wallet', 'calendar', 'bell', 'man', 'roll', 'jar', 'capsule', 'shackle'], T = 'DailyHub', app = $('#app'), s = new X.Scene(), key = new X.DirectionalLight(0xfff1e6, 3.1), rim = new X.DirectionalLight(0xffc3b4, 1.5); key.position.set(-3.2, 5, 6); key.castShadow = true; key.shadow.mapSize.set(512, 512); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 4, bottom: -4, near: .5, far: 20 }); key.shadow.bias = -.0006; key.shadow.normalBias = .02; rim.position.set(4, 2, -4); s.add(key, rim, new X.HemisphereLight(0xffe9e2, 0x3a1620, .55));
+  try { await Promise.race([document.fonts.load('500 40px "Bodoni Moda"'), new Promise((z) => setTimeout(z, 1200))]); } catch {}
+  const it = [], back = () => { it.forEach((o) => { o.S.s.add(o.S.root); o.S.root.scale.setScalar(1); }); G.c.remove(); app.classList.remove('mv'); };
   try {
-    sizeTo(app.offsetWidth, app.offsetHeight); L.append(G.c); G.c.style.opacity = 1; app.classList.add('mv'); const Y = (.5 - cy) * G.H, rx = Math.min(1.15, G.W / 2 - .52), m = Math.min(.68, G.W * .23);
-    const F = (t) => it.forEach(([, h], i) => { const r = part(t, .01 + i * .016, .32 + i * .016) * (1 - part(t, .64 + i * .014, .9 + i * .014)), a = i / N.length * 6.2832 + mix(-.7, 5.2, part(t, -.12, 1.08)); h.position.set(Math.cos(a) * rx * r, Y + Math.sin(a) * 1.28 * r, Math.sin(a * 1 + .8) * .7 * r); h.scale.setScalar(Math.max(.001, m * r)); h.rotation.set(Math.sin(a) * .22, Math.cos(a) * .5, (1 - r) * (i % 2 ? .9 : -.9)); });
-    F(0); G.r.render(s, G.cam); await frames2(); await film(3000, false, (t) => { if (dead()) throw 0; F(t); G.r.render(s, G.cam); });
+    sizeTo(app.offsetWidth, app.offsetHeight); const c = document.createElement('canvas').getContext('2d'), px = 200, sp = 8; c.font = `500 ${px}px "Bodoni Moda", serif`; const w = [...T].map((x) => c.measureText(x).width), tot = w.reduce((a, b) => a + b + sp, -sp), fs = Math.min(1.1, G.W * .8 * px / tot); let cx = -tot / 2;
+    for (let i = 0; i < 8; i++) { if (dead()) return false; const n = N[i], S = scene(n), R = S.root, h = new X.Group(), k = (FIT[n] || 1) * (n === 'wallet' || n === 'man' ? 1 : 2.55 / (S.o.size || 2.3)) / 2.55; R.position.set(0, 0, 0); R.rotation.set(.18, -.42, 0); R.scale.setScalar(1); if (S.o.set) S.o.set('bills'); POSE[n] && POSE[n](S.o, R, S); R.scale.setScalar(k); R.position.multiplyScalar(k); h.add(R); const l = letter3(T[i], px, w[i]); l.visible = false; s.add(h, l); it.push({ S, h, l, x: (cx + w[i] / 2) / px * fs }); cx += w[i] + sp; await new Promise(requestAnimationFrame); }
+    I.append(G.c); G.c.style.opacity = 1; app.classList.add('mv'); const Y = .3, rx = Math.min(1.1, G.W / 2 - .45), ry = Math.min(1.5, rx * 1.35), m = Math.min(.82, G.W * .27), far = Math.hypot(G.W, G.H) / 2 + .8;
+    const F = (t) => it.forEach(({ h, l, x }, i) => {
+      const o = (i * 3) % 8, a0 = i / 8 * 6.2832 + 1.2, a = a0 + mix(0, 2.6, part(t, .02, .8)), e = part(t, .01 + o * .036, .3 + o * .036), f = far * (1 - e), g = part(t, .6 + i * .014, .8 + i * .014), z = Math.sin(e * Math.PI) * 1.1, u = clamp((t - .7 - i * .014) / .16), tn = soft(u);
+      const bx = Math.cos(a) * rx + Math.cos(a0) * f, by = Y + Math.sin(a) * ry + Math.sin(a0) * f, zz = Math.sin(a + .8) * .45 + z; const X0 = mix(bx, x, g), Y0 = mix(by, Y, g) + Math.sin(g * Math.PI) * .25 * (i % 2 ? 1 : -1), Z0 = mix(zz, 0, g) + Math.sin(g * Math.PI) * .9;
+      h.visible = u < .5 && e > 0; l.visible = u >= .5; h.position.set(X0, Y0, Z0); h.scale.setScalar(m * mix(1, .5, g)); h.rotation.set((1 - e) * .8, mix((1 - e) * (i % 2 ? 1.6 : -1.6), 0, e) + tn * 3.1416, (1 - e) * (i % 2 ? .7 : -.7));
+      l.position.set(X0, Y0, Z0); l.scale.setScalar(fs * mix(.8, 1, part(t, .78, .95))); l.rotation.set(0, (tn - 1) * 3.1416 + Math.sin(part(t, .86, 1) * 3.1416 * 2 - i * .3) * .16 * (1 - part(t, .9, 1)), 0);
+    });
+    F(0); G.r.render(s, G.cam); await frames2(); await film(5200, false, (t) => { if (dead()) throw 0; F(t); G.r.render(s, G.cam); }); if (dead()) return false;
+    F(1); G.r.render(s, G.cam); const p = new Image(); p.className = 'ipic'; p.alt = 'DailyHub'; p.src = G.c.toDataURL('image/png'); await p.decode(); I.append(p); return true;
   } finally { back(); }
 }
 /* the front doors, after the app PIN */

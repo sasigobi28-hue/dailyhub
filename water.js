@@ -83,34 +83,37 @@ class Tank {
   }
   fill(ms) { this.jet = 0; const t0 = performance.now(), f = (n) => { const t = (n - t0) / ms; this.jet = t >= 1 ? 0 : Math.min(1, t * 6) * Math.min(1, (1 - t) * 3.2); if (t < 1 && this.on) requestAnimationFrame(f); else this.jet = 0; }; requestAnimationFrame(f); }
 }
-/* PIN drops: liquid beads that leap from the key, wobble in the box and melt together */
-class Drops {
-  constructor(n) {
-    const c = this.c = document.createElement('canvas'); c.className = 'drops'; c.setAttribute('aria-hidden', 'true'); const g = this.g = c.getContext('webgl', { alpha: true, premultipliedAlpha: true }); this.ok = !!g; this.b = []; this.col = [.17, .58, .86]; this.to = [.17, .58, .86]; if (!g) return;
+/* PIN keys: every number is a pool of liquid glass. A touch sends real waves out from the finger; they bend the numbers and pass on to the other keys. */
+class Ripple {
+  constructor(box) {
+    const c = this.c = document.createElement('canvas'); c.className = 'rip'; c.setAttribute('aria-hidden', 'true'); this.box = box; this.w = []; const g = this.g = c.getContext('webgl', { alpha: true, premultipliedAlpha: true }); this.ok = !!g; if (!g) return;
     const sh = (k, s) => { const o = g.createShader(k); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) { console.error(g.getShaderInfoLog(o)); this.ok = false; } return o; }, p = g.createProgram();
     g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
-    g.attachShader(p, sh(g.FRAGMENT_SHADER, `precision highp float;uniform vec4 B[14];uniform vec3 C;uniform vec2 S;uniform float K,T;
-    void main(){vec2 p=vec2(gl_FragCoord.x,S.y-gl_FragCoord.y)/K;float f=0.;vec2 g=vec2(0.);
-    for(int i=0;i<14;i++){float r=B[i].z;if(r<.5)continue;vec2 d=p-B[i].xy;float q=dot(d,d)+1.,a=atan(d.y,d.x),w=r*(1.+B[i].w*.09*sin(a*3.+T*13.));float v=w*w/q;v*=v;f+=v;g+=-4.*v*d/q;}
-    if(f<.55){float s=0.;for(int i=0;i<14;i++){float r=B[i].z;if(r<.5)continue;vec2 d=(p-B[i].xy-vec2(3.,r*.55+5.))/vec2(1.,.62);s=max(s,smoothstep(r*1.25,r*.2,length(d)));}gl_FragColor=vec4(0.,0.,0.,s*.34);return;}
-    float e=smoothstep(.55,.72,f),q=pow(f/.56,-.25);q=clamp(q,0.,1.);vec2 o=-g/(length(g)+1e-5);vec3 N=vec3(o.x*q,-o.y*q,sqrt(max(0.,1.-q*q)));
-    vec3 L=normalize(vec3(-.5,.75,.75));float fr=pow(1.-N.z,2.6),sp=pow(max(0.,dot(reflect(-L,N),vec3(0.,0.,1.))),46.),dn=max(0.,dot(N,normalize(vec3(.4,-.8,.35))));
-    vec3 c=mix(C*.30,C*1.02,clamp(.22+.8*dot(N,L),0.,1.));c+=mix(C,vec3(1.),.35)*pow(dn,2.4)*1.25;c+=fr*.5*vec3(.85,.95,1.);c+=sp*1.8;c+=smoothstep(.955,.985,dot(N,normalize(vec3(-.45,.62,.64))))*.75;
-    float A=e*mix(.78,.98,fr);gl_FragColor=vec4(c*A,A);}`));
-    g.linkProgram(p); g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); const l = g.getAttribLocation(p, 'a'); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, 2, g.FLOAT, false, 0, 0); this.u = {}; for (const k of 'BCSKT') this.u[k] = g.getUniformLocation(p, k); this.n = n;
+    g.attachShader(p, sh(g.FRAGMENT_SHADER, `precision highp float;uniform vec3 Q[11];uniform vec4 R[6];uniform vec2 S;uniform float K;uniform sampler2D X;
+    void main(){vec2 p=vec2(gl_FragCoord.x,S.y-gl_FragCoord.y)/K,g=vec2(0.);float h=0.;
+    for(int i=0;i<6;i++){float t=R[i].z;if(t<0.)continue;vec2 d=p-R[i].xy;float l=length(d)+.001,s=t*165.,u=l-s,e=exp(-u*u/(u>0.?160.:1500.))*exp(-t*1.9)*exp(-l/190.)*smoothstep(0.,.05,t)*R[i].w;h+=cos(u*.36)*e;g+=d/l*-sin(u*.36)*e;
+      float b=exp(-l*l/520.)*exp(-t*5.)*R[i].w;h-=b*.9*cos(t*20.);g+=d/l*b*.9*cos(t*20.);}
+    float r=1e4,q=1.;vec2 c=vec2(0.);for(int i=0;i<11;i++){float l=length(p-Q[i].xy);if(l-Q[i].z<r-q){r=l;q=Q[i].z;c=Q[i].xy;}}
+    float m=length(g),R0=q-1.+h*2.2,a=smoothstep(R0+.8,R0-.8,r);vec2 o=(p-c)/q;float z=clamp(r/q,0.,1.),bev=smoothstep(.72,1.,z);
+    vec3 N=normalize(vec3(-g*1.15+o*bev*1.5,1.));vec3 L=normalize(vec3(-.5,-.72,.55));float sp=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),38.),sl=dot(N.xy,L.xy);
+    vec2 v=p-g*7.;vec4 T0=texture2D(X,vec2((v.x-g.x*1.3)*K/S.x,1.-(v.y-g.y*1.3)*K/S.y)),T1=texture2D(X,vec2(v.x*K/S.x,1.-v.y*K/S.y)),T2=texture2D(X,vec2((v.x+g.x*1.3)*K/S.x,1.-(v.y+g.y*1.3)*K/S.y));vec4 T=vec4(T0.r,T1.g,T2.b,max(T1.a,(T0.a+T2.a)*.5));
+    float live=min(1.,m*1.7+abs(h)*1.2),lt=max(0.,sl)*live*.85+sp*(live*1.1+bev*.35),dk=max(0.,-sl)*live*.42;
+    vec4 G=vec4(vec3(1.)*lt,clamp(lt+dk,0.,.95));vec4 I=T+G*(1.-T.a*.55);
+    float f=max(0.,sl)*m*.42+max(0.,-sl)*m*.2;vec4 O=vec4(vec3(1.)*max(0.,sl)*m*.34,f);
+    gl_FragColor=clamp(mix(O,I,a),0.,1.);}`));
+    g.linkProgram(p); g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); const l = g.getAttribLocation(p, 'a'); g.enableVertexAttribArray(l); g.vertexAttribPointer(l, 2, g.FLOAT, false, 0, 0); this.u = {}; for (const k of 'QRSKX') this.u[k] = g.getUniformLocation(p, k);
+    g.bindTexture(g.TEXTURE_2D, g.createTexture()); for (const [a, b] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, a, b); if (!this.ok || g.isContextLost()) { this.ok = false; return; }
+    c.addEventListener('webglcontextlost', () => { this.ok = false; box.classList.remove('rp'); }); box.append(c); new ResizeObserver(() => this.lay()).observe(box); document.fonts.ready.then(() => this.lay()); this.lay();
   }
-  add(x, y, tx, ty, r, hit) { const T = .46; this.b.push({ x, y, tx, ty, r: r * .55, tr: r, vx: (tx - x) / T, vy: (ty - y) / T - 1500 * T / 2, vr: 0, fly: T, w: 1, hit, lx: x, ly: y }); this.run(); }
-  pop() { const b = [...this.b].reverse().find((q) => !q.out); if (b) { b.out = 1; b.vy = -160; b.vx = (Math.random() - .5) * 90; } this.run(); }
-  melt(x, y, r) { this.b.forEach((b) => { b.tx = x; b.ty = y; b.tr = r / Math.sqrt(this.b.length) * 1.06; b.w = 1; b.soft = 1; }); this.run(); }
-  spill() { this.b.forEach((b) => { b.out = 1; b.vy = -220 - Math.random() * 160; b.vx = (Math.random() - .5) * 260; }); this.run(); }
-  run() { if (this.on || !this.ok) return; this.on = true; let l = performance.now(); const f = (n) => { if (!this.c.isConnected) { this.on = false; return; } const d = Math.min(.03, (n - l) / 1000); l = n; this.step(d); this.draw(n / 1000); if (this.b.length) requestAnimationFrame(f); else this.on = false; }; requestAnimationFrame(f); }
-  step(d) {
-    const H = this.c.clientHeight; for (let i = 0; i < 3; i++) this.col[i] += (this.to[i] - this.col[i]) * Math.min(1, d * 6);
-    for (const b of this.b) { b.lx += (b.x - b.lx) * Math.min(1, d * 16); b.ly += (b.y - b.ly) * Math.min(1, d * 16);
-      if (b.out) { b.vy += 1500 * d; b.x += b.vx * d; b.y += b.vy * d; continue; }
-      if (b.fly > 0) { b.fly -= d; b.vy += 1500 * d; b.x += b.vx * d; b.y += b.vy * d; b.r += (b.tr - b.r) * Math.min(1, d * 7); if (b.fly <= 0) { b.vx *= .25; b.vy *= .3; b.w = 2.4; b.hit && b.hit(); } continue; }
-      const k = b.soft ? 46 : 210, c = b.soft ? 11 : 11; b.vx += ((b.tx - b.x) * k - b.vx * c) * d; b.vy += ((b.ty - b.y) * k - b.vy * c) * d; b.x += b.vx * d; b.y += b.vy * d; b.vr += ((b.tr - b.r) * 170 - b.vr * 9) * d; b.r += b.vr * d; b.w += (.16 - b.w) * Math.min(1, d * 2.6); }
-    this.b = this.b.filter((b) => b.y < H + 60);
+  /* paint the numbers once; the shader bends that picture */
+  lay() {
+    const b = this.box, c = this.c, g = this.g, k = this.k = Math.min(2, devicePixelRatio || 1), W = b.offsetWidth, H = b.offsetHeight; if (!this.ok || !W || !c.isConnected) return; c.width = Math.round((W + 80) * k); c.height = Math.round((H + 80) * k); this.pos = {};
+    const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const x = t.getContext('2d'), col = getComputedStyle(document.documentElement).getPropertyValue('--k'), Q = new Float32Array(33); x.scale(k, k); x.fillStyle = x.strokeStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 28px Manrope, sans-serif';
+    $$('button', b).forEach((e, i) => { const X = e.offsetLeft + 40 + e.offsetWidth / 2, Y = e.offsetTop + 40 + e.offsetHeight / 2; Q.set([X, Y, e.offsetWidth / 2], i * 3); this.pos[e.dataset.k] = [X, Y]; if (e.dataset.k === 'x') { x.save(); x.translate(X - 11.5, Y - 11.5); x.scale(23 / 24, 23 / 24); x.lineWidth = 1.6; x.lineCap = x.lineJoin = 'round'; x.stroke(new Path2D(I.del)); x.restore(); } else x.fillText(e.dataset.k, X, Y + 1.5); });
+    g.viewport(0, 0, c.width, c.height); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 1); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, t); g.uniform3fv(this.u.Q, Q); g.uniform2f(this.u.S, c.width, c.height); g.uniform1f(this.u.K, k); g.uniform1i(this.u.X, 0); this.draw(); b.classList.add('rp');
   }
-  draw(t) { const g = this.g, c = this.c, k = Math.min(2, devicePixelRatio || 1), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } g.viewport(0, 0, w, h); const a = new Float32Array(56); this.b.slice(0, 7).forEach((b, i) => { a.set([b.x, b.y, b.r, b.w], i * 8); const s = Math.hypot(b.x - b.lx, b.y - b.ly); a.set([b.lx, b.ly, s > 3 ? b.r * .62 : 0, 0], i * 8 + 4); }); g.uniform4fv(this.u.B, a); g.uniform3fv(this.u.C, this.col); g.uniform2f(this.u.S, w, h); g.uniform1f(this.u.K, k); g.uniform1f(this.u.T, t); g.drawArrays(g.TRIANGLES, 0, 3); }
+  touch(x, y, f = 1) { if (!this.ok) return; this.w.push({ x: x + 40, y: y + 40, t: 0, f }); if (this.w.length > 6) this.w.shift(); if (this.on) return; this.on = true; let l = performance.now(); const s = (n) => { if (!this.c.isConnected || !this.ok) { this.on = false; return; } const d = Math.min(.034, Math.max(0, n - l) / 1000); l = n; this.w.forEach((q) => { q.t += d; }); this.w = this.w.filter((q) => q.t < 2.6); this.draw(); if (this.w.length) requestAnimationFrame(s); else this.on = false; }; requestAnimationFrame(s); }
+  key(k) { const p = this.pos && this.pos[k]; if (p) this.touch(p[0] - 40, p[1] - 40); }
+  draw() { const g = this.g, a = new Float32Array(24).fill(-1); this.w.forEach((q, i) => a.set([q.x, q.y, q.t, q.f], i * 4)); g.uniform4fv(this.u.R, a); g.drawArrays(g.TRIANGLES, 0, 3); }
+  end() { this.ok = false; const x = this.g && this.g.getExtension('WEBGL_lose_context'); x && x.loseContext(); }
 }
