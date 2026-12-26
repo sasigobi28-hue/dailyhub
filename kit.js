@@ -23,7 +23,7 @@ const BLANK = {
   name: '', theme: 'dark', pin: null, voice: 'female', lang: 'ta-IN',
   cats: ['Today work', 'Home', 'Personal'], notes: [], tx: [], bills: [], jars: [], shop: [], rem: [], ev: [],
   water: {}, waterGoal: 3000, meds: [], medlog: {}, habits: [], steps: {}, stepGoal: 10000, act: [], work: [],
-  set: {}, off: [], anim: 'full', fp: null,
+  set: {}, off: [], wstyle: {}, anim: 'full', fp: null,
   rates: { gold: null, silver: null, goldPrev: null, silverPrev: null }, fuel: [], sos: [], wx: null, seen: {}
 };
 let db;
