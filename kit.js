@@ -4,7 +4,10 @@ const $ = (q, e = document) => e.querySelector(q);
 const $$ = (q, e = document) => [...e.querySelectorAll(q)];
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = () => db.anim === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Settings switches: everything is on until it is turned off */
+const on = (k) => !db.set || db.set[k] !== false, isOff = (k) => !!(db.off && db.off.includes(k)), pace = () => db.anim === 'fast' ? .5 : 1;
+const vib = (p) => { if (on('vib') && navigator.vibrate) navigator.vibrate(p); };
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hm = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -20,6 +23,7 @@ const BLANK = {
   name: '', theme: 'dark', pin: null, voice: 'female', lang: 'ta-IN',
   cats: ['Today work', 'Home', 'Personal'], notes: [], tx: [], bills: [], jars: [], shop: [], rem: [], ev: [],
   water: {}, waterGoal: 3000, meds: [], medlog: {}, habits: [], steps: {}, stepGoal: 10000, act: [], work: [],
+  set: {}, off: [], anim: 'full', fp: null,
   rates: { gold: null, silver: null, goldPrev: null, silverPrev: null }, fuel: [], sos: [], wx: null, seen: {}
 };
 let db;
@@ -46,6 +50,7 @@ async function pinHash(pin, salt) { const k = await crypto.subtle.importKey('raw
 
 /* ---- icons ---- */
 const I = {
+  fp: 'M12 11v3a9 9 0 0 1-1 5 M8.500 19a12 12 0 0 0 .8-5v-3a2.700 2.700 0 0 1 5.400 0v2a14 14 0 0 1-.8 6 M5.600 16.500a10 10 0 0 0 .4-3V11a6 6 0 0 1 12 0v2a17 17 0 0 1-.5 4 M7 5.500a9 9 0 0 1 10 0',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', apps: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z', add: 'M12 5v14 M5 12h14',
   notes: 'M5 4h14v11l-5 5H5z M14 20v-5h5', calendar: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4', reminders: 'M6 17V11a6 6 0 0 1 12 0v6l2 2H4z M10 21h4',
   brief: 'M3 18h18 M7 18a5 5 0 0 1 10 0 M12 5v4 M4 10l2 2 M20 10l-2 2', expenses: 'M3 7h16v12H3z M3 7l12-3v3 M15 13h4', bills: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6',

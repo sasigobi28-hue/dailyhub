@@ -8,7 +8,7 @@ const mix = (a, b, p) => a + (b - a) * p;
 const curve = (f, n = 60) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
 const frames2 = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 async function run3d(jobs, ms, rev, end) {
-  const app = $('#app'); app.classList.add('mv');
+  ms *= pace(); const app = $('#app'); app.classList.add('mv');
   const L = jobs.map(([el, f]) => { const a = el.animate(curve(f), { duration: ms, fill: 'both', easing: 'linear', direction: rev ? 'reverse' : 'normal' }); a.pause(); return a; });
   await frames2();                       /* let the new page finish drawing first */
   const t = document.timeline.currentTime; L.forEach((a) => { a.play(); if (t != null) a.startTime = t; });
@@ -19,7 +19,8 @@ async function run3d(jobs, ms, rev, end) {
 async function play(k, rect, rev, end) {
   const P = $('#page');
   if (calm() || !P.animate) { end && end(); return; }
-  if (G.ready && await G.ready && G.ok) return stagePlay(k, rect, rev, end);
+  if (OF[k] && G.ready && await G.ready && G.ok) return stagePlay(k, rect, rev, end);
+  if (!OF[k]) return run3d([[P, rev ? (t) => ({ transform: `perspective(1100px) translate3d(0,${(1 - soft(t)) * 62}%,${-(1 - soft(t)) * 400}px)`, opacity: part(t, .1, .8) }) : (t) => ({ transform: `translate3d(0,${mix(60, 0, soft(t))}px,0) scale(${mix(.95, 1, soft(t))})`, opacity: part(t, 0, .6) })]], 560, rev, end);
   return run3d([[P, (t) => ({ transform: `scale(${mix(.92, 1, soft(t))})`, opacity: part(t, 0, .7) })]], 520, rev, end);   /* no 3D on this phone */
 }
 async function door(rev, wheels) { if (!calm() && G.ready && await G.ready && G.ok) return stageDoor(rev, wheels); }

@@ -15,6 +15,10 @@ One app for notes, money, health, documents and reminders, with Nila as the voic
 | `motion.js` | Motion helpers, the menu ball |
 | `nila.js` | Voice commands in Tamil and English |
 | `main.js` | Home, lock, theme, alerts |
+| `settings.js` | Settings page, switches, fingerprint |
+| `sound.js` | Sound effects, made in code |
 | `kit.js` | Storage, encryption, icons, forms |
 
 Libraries: [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT), [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0), [three.js](https://github.com/mrdoob/three.js) (MIT). The walking person and his walk come from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, see `vendor/ROCKETBOX-LICENSE.md`).
+
+Fonts: Manrope, Bodoni Moda, Noto Sans Tamil and Noto Serif Tamil, all under the SIL Open Font License 1.1.

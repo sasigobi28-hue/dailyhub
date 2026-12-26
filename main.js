@@ -15,12 +15,12 @@ const togg = () => { const l = db.theme === 'light'; return `<button class="tg g
 
 function homeHtml() {
   const B = brief().slice(0, 3), pin = db.notes.filter((n) => n.pin), last = db.notes.at(-1);
-  return `<div class="r" style="align-items:flex-start"><div>${rate('gold')}${rate('silver')}</div><button class="wx" data-a="wx"><span><span class="dp" style="font-size:25px;line-height:1;display:block">${db.wx ? db.wx.t + '°' : '–'}</span><span class="lb">${db.wx ? (db.wx.p >= 50 && WX(db.wx.c) !== 'rain' ? 'Rain likely' : wxName(db.wx.c)[0]) : 'Tap for weather'}</span></span>${wxArt(db.wx)}</button></div>
-  <div class="r">${togg()}<button class="nila g" id="nila" data-a="nila" aria-label="Talk to Nila"><span class="orb"></span><span class="t">Nila</span><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div>
-  <div class="dp" style="font-size:24px">${greet()}${db.name ? ', ' + esc(db.name) : ''}</div>
+  return `${on('rates') || on('wx') ? '' : '<!--'}<div class="cd top"><div>${on('rates') ? rate('gold') + rate('silver') : ''}</div>${!on('wx') ? '' : `<button class="wx" data-a="wx"><span><span class="dp" style="font-size:25px;line-height:1;display:block">${db.wx ? db.wx.t + '°' : '–'}</span><span class="lb">${db.wx ? (db.wx.p >= 50 && WX(db.wx.c) !== 'rain' ? 'Rain likely' : wxName(db.wx.c)[0]) : 'Tap for weather'}</span></span>${wxArt(db.wx)}</button>`}</div>${on('rates') || on('wx') ? '' : '-->'}
+  <div class="r">${togg()}<span style="flex:1"></span><button class="ib g" data-a="settings" aria-label="Settings">${ic('gear')}</button><button class="nila g${NV.on ? ' on' : ''}" id="nila" data-a="nila" aria-label="Talk to Nila"><span class="orb"></span><span class="t">Nila</span><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div>
+  <div class="dp hi">${greet()}${db.name ? ', ' + esc(db.name) : ''}</div>
   <button class="cd gt" data-a="open" data-v="brief"><div class="r"><span class="dp" style="font-size:22px">Today</span><span>${nice(ymd())}</span></div>${B.length ? B.map((b) => `<div class="r" style="margin-top:9px"><span>${esc(b[1])}</span><b style="flex:none">${b[2]}</b></div>`).join('') : '<p style="margin-top:9px">Nothing pending. Tap + to add your first item.</p>'}</button>
-  ${editing ? `<div class="r"><b>Your widgets</b><button class="btn" data-a="edit">Done</button></div>` : ''}<div class="wd ${editing ? 'ed' : ''}">${db.home.map((k, i) => widget(k, i)).join('')}</div>
-  ${editing ? `<b>Add more</b><div class="apps">${APPS.filter(([k]) => !db.home.includes(k)).map(([k, n]) => `<button class="app" data-a="wPlus" data-v="${k}"><span class="g">${icon3(k)}</span><span>+ ${n}</span></button>`).join('') || '<span class="lb">Everything is on your home</span>'}</div>` : `<div class="g2">${(pin.length ? pin : last ? [last] : []).slice(0, 4).map((n) => `<button class="stick" data-a="open" data-v="notes"><b>${esc(n.t)}</b><div>${esc((n.b || '').slice(0, 70))}</div></button>`).join('')}</div>
+  ${editing ? `<div class="r"><b>Your widgets</b><button class="btn" data-a="edit">Done</button></div>` : ''}<div class="wd ${editing ? 'ed' : ''}">${db.home.map((k, i) => isOff(k) ? '' : widget(k, i)).join('')}</div>
+  ${editing ? `<b>Add more</b><div class="apps">${APPS.filter(([k]) => !db.home.includes(k) && !isOff(k)).map(([k, n]) => `<button class="app" data-a="wPlus" data-v="${k}"><span class="g">${icon3(k)}</span><span>+ ${n}</span></button>`).join('') || '<span class="lb">Everything is on your home</span>'}</div>` : `<div class="g2">${(pin.length ? pin : last ? [last] : []).slice(0, 4).map((n) => `<button class="stick" data-a="open" data-v="notes"><b>${esc(n.t)}</b><div>${esc((n.b || '').slice(0, 70))}</div></button>`).join('')}</div>
   <div class="g2"><button class="btn q g" data-a="edit">${ic('edit')}Widgets</button><button class="btn q g" data-a="settings">${ic('gear')}Settings</button></div>`}`;
 }
 /* one widget per app: [big text, small line, progress 0..1 or null] */
@@ -35,24 +35,27 @@ const WID = {
 let editing = false, HT = null;
 function widget(k, i) {
   const [a, b, p] = WID[k](), n = APPS.find((x) => x[0] === k)[1];
-  const body = `${k === 'water' ? '<span id="wt3"></span>' : ''}<span class="wr"><span class="wi">${icon3(k)}</span><span class="wx2"><span class="dp num">${esc(a)}</span><span class="lb">${esc(b)}</span></span></span>${p != null ? `<span class="bar"><i style="width:${Math.min(100, p * 100)}%"></i></span>` : ''}`;
+  const body = `${k === 'water' ? '<span id="wt3"></span>' : ''}<span class="wr"><span class="wi">${icon3(k)}</span><span class="wx2"><span class="dp num${String(a).length > 6 ? ' sm' : ''}">${esc(a)}</span></span></span><span class="lb wl">${esc(b)}</span>${p != null ? `<span class="bar"><i style="width:${Math.min(100, p * 100)}%"></i></span>` : ''}`;
   return editing ? `<div class="cd w3">${body}<span class="we"><button data-a="wMove" data-v="${i}|-1" aria-label="Move ${n} earlier">${ic('back')}</button><button data-a="wMinus" data-v="${k}" aria-label="Remove ${n}">${ic('x')}</button><button data-a="wMove" data-v="${i}|1" aria-label="Move ${n} later">${ic('next')}</button></span></div>` : `<button class="cd w3" data-a="open" data-v="${k}" aria-label="${n}: ${esc(a)}, ${esc(b)}">${body}</button>`;
 }
 ACT.edit = () => { editing = !editing; home(); if (!editing) $('#tab').scrollTop = 0; };
 ACT.wPlus = (k) => { db.home.push(k); save(); home(); }; ACT.wMinus = (k) => { db.home = db.home.filter((x) => x !== k); save(); home(); };
 ACT.wMove = (v) => { const [i, d] = v.split('|').map(Number), j = i + d, h = db.home; if (j < 0 || j >= h.length) return; [h[i], h[j]] = [h[j], h[i]]; save(); home(); };
 function homeWater() { const e = $('#wt3'); if (!e || calm()) return; if (!HT) { HT = new Tank('wt2'); HT.scale = 2.6; } if (!HT.ok) return; HT.to = .1 + Math.min(1, drunk() / db.waterGoal) * .28; if (!HT.L) HT.L = HT.to; e.append(HT.c); HT.start(); }
-const appsHtml = () => `<div class="hd"><h1 class="dp" style="font-size:31px">Everything</h1><span class="lb">${APPS.length} apps</span></div><div class="apps">${APPS.map(([k, n]) => `<button class="app" data-a="open" data-v="${k}"><span class="g">${icon3(k)}</span><span>${n}</span></button>`).join('')}</div>`;
-const addHtml = () => `<div class="hd"><h1 class="dp" style="font-size:31px">Add new</h1></div><div class="g2">${[['notes', 'Note', 'noteNew'], ['expenses', 'Expense', 'txNew:out'], ['reminders', 'Reminder', 'remNew'], ['water', 'Water', 'wOther'], ['shopping', 'Shopping item', 'shopNew'], ['calendar', 'Event', 'evNew']].map(([k, n, a]) => `<button class="cd" data-a="quick" data-v="${k}|${a}" style="height:112px;display:flex;flex-direction:column;justify-content:space-between"><span class="ac">${icon3(k)}</span><b>${n}</b></button>`).join('')}</div><button class="cd gt r" data-a="nila"><span>Or just say it to Nila<br><b>“Spent 200 on petrol”</b></span>${ic('mic')}</button>`;
+const appsHtml = () => `<div class="hd"><h1 class="dp" style="font-size:31px">Everything</h1><button class="ib g" data-a="settings" aria-label="Settings">${ic('gear')}</button></div><div class="apps">${APPS.filter((a) => !isOff(a[0])).map(([k, n]) => `<button class="app" data-a="open" data-v="${k}"><span class="g">${icon3(k)}</span><span>${n}</span></button>`).join('')}</div>`;
+/* left the app for a minute: close the Vault and ask for the lock again */
+let away = 0;
+function backAgain() { const gone = away && Date.now() - away > 6e4; away = 0; if (!gone) return; if (BOX[cur]) { shut(); BOX[cur] = null; draw(); } if (db.pin && on('relock') && $('#lock').hidden && !busy) { nilaOff(); lockApp(); } }
+const addHtml = () => `<div class="hd"><h1 class="dp" style="font-size:31px">Add new</h1></div><div class="g2">${[['notes', 'Note', 'noteNew'], ['expenses', 'Expense', 'txNew:out'], ['reminders', 'Reminder', 'remNew'], ['water', 'Water', 'wOther'], ['shopping', 'Shopping item', 'shopNew'], ['calendar', 'Event', 'evNew']].filter((x) => !isOff(x[0])).map(([k, n, a]) => `<button class="cd" data-a="quick" data-v="${k}|${a}" style="height:112px;display:flex;flex-direction:column;justify-content:space-between"><span class="ac">${icon3(k)}</span><b>${n}</b></button>`).join('')}</div><button class="cd gt r" data-a="nila"><span>Or just say it to Nila<br><b>“Spent 200 on petrol”</b></span>${ic('mic')}</button>`;
 function home() { const T = $('#tab'), y = T.scrollTop; T.innerHTML = tab === 'Apps' ? appsHtml() : tab === 'Add' ? addHtml() : homeHtml(); T.scrollTop = y; if (tab === 'Home') homeWater(); }
-function draw() { if (!cur) return home(); const P = $('#page'), y = P.scrollTop, p = PAGES[cur]; if (p.off && P.dataset.k === cur && cur === 'water') p.off(); P.innerHTML = p.html(); P.dataset.k = cur; P.scrollTop = y; p.on && p.on(); }
+function draw() { if (!cur) return home(); const P = $('#page'), y = P.scrollTop, p = PAGES[cur]; if (p.off && P.dataset.k === cur && cur === 'water') p.off(); P.innerHTML = p.html(); P.dataset.k = cur; P.scrollTop = y; dress(); p.on && p.on(); }
 
 async function openPage(k, el, silent) {
-  if (busy || cur === k || !PAGES[k]) return; busy = true;
+  if (busy || cur === k || !PAGES[k]) return; if (isOff(k)) return toast(`${PAGES[k].t} is turned off in Settings`); busy = true;
   const P = $('#page'), was = cur; if (was) PAGES[was].off && PAGES[was].off();
   rectOf = el ? el.getBoundingClientRect() : null; cur = k; P.hidden = false; P.scrollTop = 0; P.dataset.k = ''; ST.day = ymd(); ST.mon = ymd().slice(0, 7) + '-01'; draw();
   if (!was && !silent) history.pushState({ p: 1 }, ''); $('#tab').inert = true;
-  try { const go = play(k, rectOf, false); frames2().then(() => navTo(k === 'expenses' ? 'Money' : k === 'vault' ? 'Vault' : 'Apps')); await go; $('#tab').style.visibility = 'hidden'; HT && HT.stop(); } finally { busy = false; }
+  try { const go = play(k, rectOf, false); frames2().then(() => navTo(k === 'expenses' ? 'Money' : k === 'vault' ? 'Vault' : k === 'settings' ? tab : 'Apps')); await go; $('#tab').style.visibility = 'hidden'; HT && HT.stop(); } finally { busy = false; }
 }
 async function closePage() {
   if (busy || !cur) return; busy = true; const k = cur;
@@ -77,13 +80,13 @@ async function tabTurn(n) {
   T.after(o); o.scrollTop = y; o.style.zIndex = 0; home(); T.scrollTop = 0; navTo(n); T.style.background = 'none'; T.style.zIndex = 1; T.style.position = 'absolute';
   const R = $('#app').getBoundingClientRect(), H = R.height, J = [[o, (t) => ({ opacity: 1 - part(t, 0, .42), transform: `scale(${mix(1, .96, part(t, 0, .5))})` })]], bg = document.createElement('div'); bg.className = 'tabv'; bg.style.zIndex = 0; o.before(bg);
   if (n === 'Apps') {
-    const N = $('#nav').getBoundingClientRect(), bx = N.left - R.left + NX[1], by = N.top - R.top + 28;
+    sfx('burst'); const N = $('#nav').getBoundingClientRect(), bx = N.left - R.left + NX[1], by = N.top - R.top + 28;
     $$('.app', T).forEach((e, i) => { const r = e.getBoundingClientRect(), dx = bx - (r.left - R.left + r.width / 2), dy = by - (r.top - R.top + r.height / 2), a = .06 + (23 - i) * .013, b = a + .6, s = dx > 0 ? -1 : 1; J.push([e, (t) => { const u = clamp((t - a) / (b - a)), p = soft(Math.min(1, u * 1.04)), z = Math.sin(p * Math.PI); return { transform: `perspective(900px) translate3d(${dx * (1 - p) + s * z * 46}px,${dy * (1 - p) - z * 34}px,${z * 260}px) rotateX(${z * -24}deg) rotateY(${z * s * 26}deg) scale(${mix(.12, 1, p)})`, opacity: Math.min(1, u * 5) }; }]); });
     J.push([$('.hd', T), (t) => ({ opacity: part(t, .3, .8) })]);
   } else [...T.children].filter((e) => e.offsetHeight).slice(0, 14).forEach((e, i) => { const a = .04 + i * .045; J.push([e, (t) => { const p = part(t, a, a + .55); return { transform: `translate3d(0,${mix(46, 0, p)}px,0)`, opacity: p }; }]); });
   try { await run3d(J, n === 'Apps' ? 1250 : 900, false, () => { o.remove(); bg.remove(); }); } finally { o.remove(); bg.remove(); T.style.background = T.style.zIndex = T.style.position = ''; busy = false; }
 }
-addEventListener('popstate', () => { if (!$('#sheet').hidden) { shut(); if (cur) history.pushState({ p: 1 }, ''); return; } if (cur === 'notes' && ST.note) { history.pushState({ p: 1 }, ''); return ACT.noteSave(); } if (cur) closePage(); });
+addEventListener('popstate', () => { if (!$('#sheet').hidden) { shut(); if (cur) history.pushState({ p: 1 }, ''); return; } if (cur === 'settings' && ST.sec) { ST.sec = ''; history.pushState({ p: 1 }, ''); return draw(); } if (cur === 'notes' && ST.note) { history.pushState({ p: 1 }, ''); return ACT.noteSave(); } if (cur) closePage(); });
 ACT.shut = shut;
 
 /* theme spreads from the button across the screen */
@@ -98,9 +101,9 @@ ACT.theme = (_, el) => {
 function theme() { document.documentElement.dataset.theme = db.theme; const m = $('meta[name=theme-color]'); if (m) m.content = db.theme === 'light' ? '#FDF7F6' : '#13070B'; }
 
 /* PIN pad: boxes join into one, tick, then the doors part */
-function pinPad(el, msg, len, check, done) {
+function pinPad(el, msg, len, check, done, bio) {
   let v = '', lock = false, fails = 0, last = 0; const w = len === 6 ? 44 : 58, gap = (300 - w * len) / (len - 1);
-  el.innerHTML = `<div class="pw"><div class="pin">${Array.from({ length: len }, (_, i) => `<div class="bx g" style="left:${i * (w + gap)}px;width:${w}px"></div>`).join('')}<div class="tk">${ic('check')}</div><div class="ms" role="status">${msg}</div></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, 'x'].map((k) => k === '' ? '<span></span>' : `<button class="g" data-k="${k}" ${k === 'x' ? 'aria-label="Delete"' : ''}>${k === 'x' ? ic('del') : k}</button>`).join('')}</div></div>`;
+  el.innerHTML = `<div class="pw"><div class="pin">${Array.from({ length: len }, (_, i) => `<div class="bx g" style="left:${i * (w + gap)}px;width:${w}px"></div>`).join('')}<div class="tk">${ic('check')}</div><div class="ms" role="status">${msg}</div></div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, bio ? 'f' : '', 0, 'x'].map((k) => k === '' ? '<span></span>' : `<button class="g" data-k="${k}" ${k === 'x' ? 'aria-label="Delete"' : k === 'f' ? 'aria-label="Use fingerprint"' : ''}>${k === 'x' ? ic('del') : k === 'f' ? ic('fp') : k}</button>`).join('')}</div></div>`;
   const pin = $('.pin', el), ms = $('.ms', el), box = $$('.bx', el), K = $('.keys', el), P = calm() ? { ok: false } : new Ripple(K), wait = (n) => new Promise((z) => setTimeout(z, n));
   const show = () => box.forEach((b, i) => { const f = i < v.length; if (f && !b.classList.contains('f') && !calm()) b.animate([{ transform: 'scale(.86)' }, { transform: 'scale(1.07)' }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); b.classList.toggle('f', f); b.textContent = f ? '•' : ''; });
   /* the boxes slide into one, and that one becomes the green Verified */
@@ -109,13 +112,15 @@ function pinPad(el, msg, len, check, done) {
     await Promise.all(box.map((b, i) => { const x = c - i * (w + gap); return b.animate([{ transform: 'none' }, { transform: `translateX(${x * -.05}px)`, offset: .16 }, { transform: `translateX(${x}px)` }], o).finished; }));
     box.forEach((b, i) => { if (i) b.style.visibility = 'hidden'; else b.textContent = ''; }); pin.classList.add('one'); const b = box[0], X = c; b.animate([{ transform: `translateX(${X}px) scale(1)` }, { transform: `translateX(${X}px) scale(1.22,.9)` }, { transform: `translateX(${X}px) scale(.96,1.1)` }, { transform: `translateX(${X}px) scale(1.12)` }], { duration: 460, easing: 'ease-out', fill: 'forwards' }); await wait(260);
   };
+  const won = async () => { sfx('join'); await join(); sfx('ok'); pin.classList.add('tkd'); ms.textContent = 'Verified'; await wait(calm() ? 150 : 850); await done(); if (P.end) P.end(); };
   const put = async (k) => {
     if (lock || !el.isConnected) return; if (P.ok && performance.now() - last > 700) P.key(k); last = 0;
-    if (k === 'x') v = v.slice(0, -1); else if (v.length < len) { v += k; tick(900 + v.length * 90); } show();
+    if (k === 'f') { if (lock) return; lock = true; let r = null; try { r = await bio(); } catch {} lock = false; if (!r || !el.isConnected) { ms.textContent = 'Use your PIN'; return; } if (r === true) { v = '•'.repeat(len); show(); lock = true; await wait(calm() ? 0 : 260); return won(); } v = r.slice(0, -1); k = r.at(-1); }
+    if (k === 'x') v = v.slice(0, -1); else if (v.length < len) { v += k; sfx('key'); } show();
     if (v.length < len) return; lock = true; const [r] = await Promise.all([check(v), wait(calm() ? 0 : 380)]);
     if (r === 'again') { await wait(200); v = ''; lock = false; ms.textContent = 'Enter it once more'; return show(); }
-    if (r === true) { await join(); pin.classList.add('tkd'); ms.textContent = 'Verified'; tick(1500); await wait(calm() ? 150 : 850); await done(); if (P.end) P.end(); return; }
-    fails++; pin.classList.add('bad'); navigator.vibrate && navigator.vibrate([60, 40, 60]); ms.textContent = 'Wrong PIN, try again'; await wait(560 + (fails > 4 ? 5000 : 420)); v = ''; lock = false; pin.classList.remove('bad'); show();
+    if (r === true) return won();
+    fails++; sfx('bad'); pin.classList.add('bad'); vib([60, 40, 60]); ms.textContent = 'Wrong PIN, try again'; await wait(560 + (fails > 4 ? 5000 : 420)); v = ''; lock = false; pin.classList.remove('bad'); show();
   };
   K.onpointerdown = (e) => { const b = e.target.closest('[data-k]'); if (!b || !P.ok) return; const r = K.getBoundingClientRect(), z = K.offsetWidth / r.width; last = performance.now(); P.touch((e.clientX - r.left) * z, (e.clientY - r.top) * z); };
   el.onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) put(b.dataset.k); };
@@ -132,41 +137,46 @@ async function intro() {
   if (!pic) I.classList.add('on'); await wait(pic ? 650 : 1000); L.onclick = null;
   if (db.pin) { await I.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, fill: 'forwards' }).finished; return lockApp(); } await doorsOpen();
 }
-function lockApp() { const L = $('#lock'); L.hidden = false; pinPad(L, 'Enter your PIN', 4, async (p) => await pinHash(p, db.pin.s) === db.pin.h, doorsOpen); }
-function setPin() { const L = $('#lock'); let f = null; L.hidden = false; pinPad(L, 'Choose a 4-digit PIN', 4, async (p) => { if (!f) { f = p; return 'again'; } if (f !== p) { f = null; return false; } const s = b64(crypto.getRandomValues(new Uint8Array(16))); db.pin = { s, h: await pinHash(p, s) }; save(); return true; }, doorsOpen); }
+function lockApp() { nilaOff(); const L = $('#lock'); L.hidden = false; pinPad(L, 'Enter your PIN', 4, async (p) => await pinHash(p, db.pin.s) === db.pin.h, doorsOpen, db.fp ? async () => await fpAsk() && true : null); if (db.fp && document.hasFocus()) setTimeout(() => { if (L._put && !L.hidden) L._put('f'); }, 350); }
+function setPin(then) { const L = $('#lock'); let f = null; L.hidden = false; pinPad(L, 'Choose a 4-digit PIN', 4, async (p) => { if (!f) { f = p; return 'again'; } if (f !== p) { f = null; return false; } const s = b64(crypto.getRandomValues(new Uint8Array(16))); db.pin = { s, h: await pinHash(p, s) }; save(); return true; }, async () => { await doorsOpen(); if (then) then(); else if (cur === 'settings') draw(); }); }
 
 /* weather and rates */
 ACT.wx = () => { if (!navigator.geolocation) return toast('Location is not available'); toast('Checking the weather…'); navigator.geolocation.getCurrentPosition((p) => { db.at = [+p.coords.latitude.toFixed(2), +p.coords.longitude.toFixed(2)]; wx(true); }, () => city(), { timeout: 10000, maximumAge: 6e5 }); };
 /* no location allowed: use a town name instead */
 const city = () => sheet('Weather for', [{ k: 'c', l: 'Your town', v: db.town || '', req: 1 }], async (v) => { try { const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(v.c)}`)).json(), r = j.results && j.results[0]; if (!r) return toast('Town not found. Check the spelling.'); db.town = r.name; db.at = [+r.latitude.toFixed(2), +r.longitude.toFixed(2)]; save(); wx(true); } catch { toast('Weather needs internet'); } });
 /* first open: ask for the location once, so the weather is there by itself */
-function live() { metal(); if (db.at) return wx(); if (db.locAsked || !navigator.geolocation) return; db.locAsked = 1; save(); navigator.geolocation.getCurrentPosition((p) => { db.at = [+p.coords.latitude.toFixed(2), +p.coords.longitude.toFixed(2)]; save(); wx(); }, () => {}, { timeout: 15000, maximumAge: 6e5 }); }
-async function wx(loud) { if (!db.at) return; try { const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${db.at[0]}&longitude=${db.at[1]}&current=temperature_2m,weather_code,is_day&daily=precipitation_probability_max&timezone=auto&forecast_days=1`)).json(); db.wx = { t: Math.round(j.current.temperature_2m), c: j.current.weather_code, day: j.current.is_day, p: j.daily.precipitation_probability_max[0] || 0 }; save(); if (!cur && tab === 'Home') home(); } catch { if (loud) toast('Weather needs internet'); } }
-/* gold and silver: live world price in rupees x a local factor (duty and shop margin). Typing your shop's rate corrects the factor. */
+function live() { metal(); if (!on('wx')) return; if (db.at) return wx(); if (db.locAsked || !navigator.geolocation) return; db.locAsked = 1; save(); navigator.geolocation.getCurrentPosition((p) => { db.at = [+p.coords.latitude.toFixed(2), +p.coords.longitude.toFixed(2)]; save(); wx(); }, () => {}, { timeout: 15000, maximumAge: 6e5 }); }
+async function wx(loud) { if (!db.at || !on('wx')) return; try { const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${db.at[0]}&longitude=${db.at[1]}&current=temperature_2m,weather_code,is_day&daily=precipitation_probability_max&timezone=auto&forecast_days=1`)).json(); db.wx = { t: Math.round(j.current.temperature_2m), c: j.current.weather_code, day: j.current.is_day, p: j.daily.precipitation_probability_max[0] || 0 }; save(); if (!cur && tab === 'Home') home(); } catch { if (loud) toast('Weather needs internet'); } }
+/* gold and silver: live world price in rupees x a local factor (duty and shop margin). */
 const FAC = { gold: 1.073, silver: 1.295 };
 async function metal(loud) {
-  const r = db.rates; if (!loud && r.at && Date.now() - r.at < 6e5) return;
+  const r = db.rates; if (!on('rates')) return; if (!loud && r.at && Date.now() - r.at < 6e5) return;
   const one = async (k, sym) => { const ok = (v) => { if (!(v > 0)) throw 0; return v / 31.1035; }; try { return ok((await (await fetch(`https://api.gold-api.com/price/${sym}/INR`)).json()).price); } catch { const l = sym.toLowerCase(); return ok((await (await fetch(`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${l}.min.json`)).json())[l].inr); } };
   try {
     const [g, s] = await Promise.all([one('gold', 'XAU'), one('silver', 'XAG')]), d = ymd(); r.spot = { gold: g, silver: s }; r.at = Date.now(); r.log = r.log || {};
-    for (const k of ['gold', 'silver']) { r[k] = Math.round(r.spot[k] * ((r.f || {})[k] || FAC[k]) * (k === 'silver' ? 10 : 1)) / (k === 'silver' ? 10 : 1); const p = Object.keys(r.log).filter((x) => x < d).sort().at(-1); r[k + 'Prev'] = p ? r.log[p][k] * ((r.f || {})[k] || FAC[k]) : null; }
+    for (const k of ['gold', 'silver']) { r[k] = Math.round(r.spot[k] * FAC[k] * (k === 'silver' ? 10 : 1)) / (k === 'silver' ? 10 : 1); const p = Object.keys(r.log).filter((x) => x < d).sort().at(-1); r[k + 'Prev'] = p ? r.log[p][k] * FAC[k] : null; }
     r.log[d] = r.spot; for (const x of Object.keys(r.log).sort().slice(0, -8)) delete r.log[x]; save(); if (!cur && tab === 'Home' && !editing && !busy) home();
   } catch { if (loud) toast('Rates need internet'); }
 }
-ACT.rates = () => { const r = db.rates; metal(!r.spot); sheet('Today’s rate', [{ type: 'text!', l: `Live world price, brought close to the shop rate, before GST. ${r.at ? 'Updated ' + t12(hm(new Date(r.at))) + '. ' : ''}If your shop says something else, type it here and it stays matched from then on.` }, { k: 'gold', l: 'Gold 22K, 1 gram', type: 'number', v: r.gold || '' }, { k: 'silver', l: 'Silver, 1 gram', type: 'number', v: r.silver || '' }], (v) => { for (const k of ['gold', 'silver']) if (+v[k] && +v[k] !== r[k]) { r[k] = +v[k]; if (r.spot) { r.f = r.f || {}; r.f[k] = r[k] / r.spot[k]; } } save(); home(); }); };
+ACT.rates = async () => {
+  sheet('Gold and silver, live', [{ type: 'text!', l: '…' }], () => {}, 'Close'); const p = $('#sheet form p'); await metal(true); if (!p.isConnected) return; const r = db.rates, G22 = r.gold; if (!G22) { p.textContent = 'Rates need internet. They come by themselves when you are online.'; return; }
+  const ch = (k) => { const v = r[k], q = r[k + 'Prev']; if (!q) return ''; const d = (v - q) / q * 100; return Math.abs(d) < .05 ? 'same as yesterday' : `${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(1)}% from yesterday`; }, li = (a, b, c = '') => `<div class="li"><div>${a}${c ? `<div class="lb">${c}</div>` : ''}</div><b>${b}</b></div>`;
+  p.outerHTML = `<div class="rt">${li('Gold 22K, 1 gram', inr(G22), ch('gold'))}${li('Gold 22K, 1 sovereign (8 grams)', inr(G22 * 8))}${li('Gold 24K, 1 gram', inr(G22 / .9166))}${li('Silver, 1 gram', '₹' + r.silver, ch('silver'))}${li('Silver, 1 kg', inr(r.silver * 1000))}</div><p class="lb">Worked out from the live world price, close to the shop rate and before GST. Updated ${t12(hm(new Date(r.at)))}, by itself every 15 minutes.</p>`;
+};
 
 /* alerts while open */
-function alertOnce(k, t) { if (db.seen[k]) return; db.seen[k] = Date.now(); for (const x in db.seen) if (Date.now() - db.seen[x] > 6048e5) delete db.seen[x]; save(); toast(t); tick(1700); navigator.vibrate && navigator.vibrate([150, 80, 150]); if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) navigator.serviceWorker.ready.then((r) => r.showNotification('DailyHub', { body: t, icon: 'icon-192.png' })).catch(() => {}); }
-function check() { const d = ymd(), h = hm(); db.rem.forEach((r) => { if (!r.ok && r.d === d && r.h <= h) alertOnce('r' + r.id + d, r.n); }); db.meds.forEach((m) => m.h.forEach((x) => { if (x <= h && !db.medlog[mKey(m, x)]) alertOnce('m' + mKey(m, x), `Medicine: ${m.n}`); })); db.bills.forEach((b) => { if (!isPaid(b) && diffD(nextDue(b)) <= 2) alertOnce('b' + b.id + d, `${b.n} bill: ${inr(b.a)}`); }); }
+function alertOnce(k, t) { if (db.seen[k]) return; db.seen[k] = Date.now(); for (const x in db.seen) if (Date.now() - db.seen[x] > 6048e5) delete db.seen[x]; save(); toast(t); sfx('alert'); vib([150, 80, 150]); if (on('noti') && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) navigator.serviceWorker.ready.then((r) => r.showNotification('DailyHub', { body: t, icon: 'icon-192.png' })).catch(() => {}); }
+function check() { const d = ymd(), h = hm(); if (on('alRem') && !isOff('reminders')) db.rem.forEach((r) => { if (!r.ok && r.d === d && r.h <= h) alertOnce('r' + r.id + d, r.n); }); if (on('alMed') && !isOff('medicine')) db.meds.forEach((m) => m.h.forEach((x) => { if (x <= h && !db.medlog[mKey(m, x)]) alertOnce('m' + mKey(m, x), `Medicine: ${m.n}`); })); if (on('alBill') && !isOff('bills')) db.bills.forEach((b) => { if (!isPaid(b) && diffD(nextDue(b)) <= 2) alertOnce('b' + b.id + d, `${b.n} bill: ${inr(b.a)}`); }); }
 
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) { const f = ACT[b.dataset.a]; if (f) f(b.dataset.v, b); } else if (e.target.id === 'sheet') shut(); });
 document.addEventListener('input', (e) => { if (e.target.dataset.c === 'unit') unit(); });
 document.addEventListener('change', (e) => { if (e.target.dataset.c === 'lang') { ST[e.target.id === 'trL' ? 'tl' : 'tr'] = e.target.value; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (cur === 'notes') noteKeep(); } else { check(); wx(); metal(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { away = Date.now(); if (cur === 'notes') noteKeep(); nilaPause(); } else { backAgain(); nilaResume(); check(); wx(); metal(); } });
 addEventListener('pagehide', () => { if (cur === 'notes') noteKeep(); });
 
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if (!Array.isArray(db.home)) db.home = ['expenses', 'steps', 'water', 'reminders', 'calendar', 'medicine', 'bills', 'savings', 'habits', 'shopping', 'notes', 'workout', 'panchangam', 'fuel']; db.home = db.home.filter((k) => WID[k]);
-theme(); navInit(); home(); if (calm()) { if (db.pin) lockApp(); } else { opening = true; $('#lock').hidden = false; stageInit(); intro().catch(() => { db.pin ? lockApp() : $('#lock').hidden = true; }).finally(() => { opening = false; live(); }); } if (calm()) live();
+theme(); navInit(); home(); if (calm() || !on('intro')) { if (db.pin) lockApp(); stageInit(); } else { opening = true; $('#lock').hidden = false; stageInit(); intro().catch(() => { db.pin ? lockApp() : $('#lock').hidden = true; }).finally(() => { opening = false; live(); }); } if (!opening) live();
 setTimeout(check, 1500); setInterval(check, 20000); setInterval(() => { if (!document.hidden) { wx(); metal(); } }, 9e5);
 (async () => { await new Promise((z) => setTimeout(z, 500)); while (opening) await new Promise((z) => setTimeout(z, 150)); stageWarm(); })();
 if (window.speechSynthesis) speechSynthesis.getVoices();

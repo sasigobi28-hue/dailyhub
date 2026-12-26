@@ -2,27 +2,74 @@
 /* Nila: listens, understands simple Tamil and English commands, answers aloud */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
-function nilaState(s, t) { const n = $('#nila'); if (!n) return; n.classList.toggle('on', s === 'on'); n.classList.toggle('say', s === 'say'); $('.t', n).textContent = t || 'Nila'; }
+function nilaState(k, t) { NV.st = k || (NV.on ? 'hear' : ''); const n = $('#nila'); if (n) { n.classList.toggle('on', NV.on); n.classList.toggle('say', k === 'say'); $('.t', n).textContent = 'Nila'; } const b = $('#nv .cap'); if (b && NV.on) b.textContent = t || { say: NV.said, on: '…' }[k] || (db.lang === 'ta-IN' ? 'சொல்லுங்க, கேட்டுட்டு இருக்கேன்' : 'I am listening'); }
+/* one sentence for another page, such as Translate */
 function listen(lang, cb) {
   if (!SR) return toast('Voice needs Chrome. You can type instead.');
-  if (rec) { rec.abort(); rec = null; }
-  speechSynthesis.cancel(); let got = '', alts = [];
-  const r = rec = new SR(); r.lang = lang; r.interimResults = true; r.maxAlternatives = 4;
-  r.onstart = () => { nilaState('on', 'Listening'); toast('Listening…'); };
-  r.onresult = (e) => { const L = [...e.results]; got = L.map((x) => x[0].transcript).join(' '); alts = [1, 2, 3].map((i) => L.map((x) => (x[i] || x[0]).transcript).join(' ')).filter((x, i, a) => x !== got && a.indexOf(x) === i); nilaState('on', got); };
-  r.onerror = (e) => { if (e.error === 'not-allowed') toast('Allow the microphone for Nila'); else if (e.error === 'network') toast('Voice needs internet'); };
-  r.onend = () => { if (rec === r) rec = null; nilaState(); if (got.trim()) cb(got.trim(), alts); };
+  nilaOff(); if (rec) { rec.abort(); rec = null; }
+  hush(); let got = '';
+  const r = rec = new SR(); r.lang = lang; r.interimResults = true;
+  r.onstart = () => toast('Listening…'); r.onresult = (e) => { got = [...e.results].map((x) => x[0].transcript).join(' '); toast(got); };
+  r.onerror = (e) => { if (e.error === 'not-allowed') toast('Allow the microphone'); else if (e.error === 'network') toast('Voice needs internet'); };
+  r.onend = () => { if (rec === r) rec = null; if (got.trim()) cb(got.trim()); };
   try { r.start(); } catch { toast('Try again'); }
 }
-function speak(text, lang) {
-  if (!window.speechSynthesis) return;
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text), V = speechSynthesis.getVoices().filter((v) => v.lang.replace('_', '-').startsWith(lang.slice(0, 2)));
-  const male = /male|valluvar|ravi|prabhat|hemant|madhur|-(tac|tad|ene|end)/i, fem = /female|pallavi|heera|neerja|kalpana|swara/i;
-  const v = V.find((x) => (db.voice === 'male' ? male.test(x.name) && !/female/i.test(x.name) : fem.test(x.name))) || V[0];
-  if (v) u.voice = v; u.lang = lang; u.pitch = db.voice === 'male' ? .85 : 1.18; u.rate = 1.03;
-  u.onstart = () => nilaState('say', 'Nila'); u.onend = u.onerror = () => nilaState(); speechSynthesis.speak(u);
+
+/* ---- the voice ---- */
+const nilaVoices = (lang) => window.speechSynthesis ? speechSynthesis.getVoices().filter((v) => v.lang.replace('_', '-').slice(0, 2) === lang.slice(0, 2)) : [];
+function bestVoice(lang) {
+  const L = nilaVoices(lang), male = /\bmale|valluvar|ravi|prabhat|madhur|hemant|-(tac|tad|ene|end)/i, fem = /female|pallavi|heera|neerja|swara|kalpana|sangeeta|veena|-(tag|tae|taf|enc|ena|ahp)/i, pickd = db.vname && L.find((v) => v.name === db.vname); if (pickd) return pickd;
+  const mark = (v) => (v.lang.replace('_', '-') === lang ? 3 : 0) + (/natural|neural|online|enhanced|premium|wavenet/i.test(v.name) ? 6 : 0) + (/google/i.test(v.name) ? 3 : 0) + (v.localService ? 0 : 1) + ((db.voice === 'male' ? male.test(v.name) && !/female/i.test(v.name) : fem.test(v.name)) ? 8 : 0); return L.sort((a, b) => mark(b) - mark(a))[0];
 }
-const say = (t) => { toast(t); speak(t, /[\u0B80-\u0BFF]/.test(t) ? 'ta-IN' : 'en-IN'); };
+/* written forms sound wrong when read out, so turn them into the way people say them */
+function spoken(t, ta) {
+  t = t.replace(/\p{Extended_Pictographic}/gu, '').replace(/[“”"*_#]/g, ''); if (!ta) return t.replace(/₹\s?([\d,.]+)/g, '$1 rupees').replace(/(\d),(?=\d)/g, '$1');
+  const D = { Sun: 'ஞாயிறு', Mon: 'திங்கள்', Tue: 'செவ்வாய்', Wed: 'புதன்', Thu: 'வியாழன்', Fri: 'வெள்ளி', Sat: 'சனி' }, M = { Jan: 'ஜனவரி', Feb: 'பிப்ரவரி', Mar: 'மார்ச்', Apr: 'ஏப்ரல்', May: 'மே', Jun: 'ஜூன்', Jul: 'ஜூலை', Aug: 'ஆகஸ்ட்', Sep: 'செப்டம்பர்', Sept: 'செப்டம்பர்', Oct: 'அக்டோபர்', Nov: 'நவம்பர்', Dec: 'டிசம்பர்' };
+  return t.replace(/₹\s?([\d,.]+)/g, '$1 ரூபாய்').replace(/(\d),(?=\d)/g, '$1').replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat),? (\d+) (Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)\b/g, (_, a, d, m) => { const x = ymd(), k = [x, addD(x, 1)].findIndex((q) => nice(q) === _); return k === 0 ? 'இன்னைக்கு' : k === 1 ? 'நாளைக்கு' : `${D[a]}க்கிழமை, ${M[m.slice(0, 3)]} ${d}`.replace('ஞாயிறுக்', 'ஞாயிற்றுக்').replace('திங்கள்க்', 'திங்கட்').replace('செவ்வாய்க்', 'செவ்வாய்க்').replace('புதன்க்', 'புதன்').replace('வியாழன்க்', 'வியாழக்'); })
+    .replace(/(\d+):(\d\d) (am|pm)(-க்கு)?/g, (_, h, m, p, k) => { const H = +h % 12 + (p === 'pm' ? 12 : 0), w = H < 4 ? 'ராத்திரி' : H < 12 ? 'காலையில' : H < 16 ? 'மதியம்' : H < 19 ? 'சாயங்காலம்' : 'ராத்திரி'; return `${w} ${h} மணி${+m ? ` ${+m} நிமிஷம்` : ''}${k ? 'க்கு' : ''}`; });
+}
+function hush() { NV.q = 0; NV.say = false; if (window.speechSynthesis) speechSynthesis.cancel(); if (NV.on) nilaState(); }
+function speak(text, lang) {
+  if (!window.speechSynthesis) return; speechSynthesis.cancel(); const id = NV.q = Date.now() + Math.random(), v = bestVoice(lang), ta = lang.startsWith('ta'), T = spoken(text, ta), P = T.match(/[^.!?।]+[.!?।]*/g) || [T]; if (!v && ta && speechSynthesis.getVoices().length && !speak.told) { speak.told = 1; toast('No Tamil voice on this device. Add Tamil in Text-to-speech settings.'); }
+  NV.said = text; NV.say = true; if (NV.on && !on('barge') && NV.rec) { NV.rec.abort(); } nilaState('say');
+  const end = () => { if (NV.q !== id) return; NV.say = false; NV.tail = Date.now(); nilaState(); hear(); }, go = (i) => { if (NV.q !== id) return; if (i >= P.length) return end(); const p = P[i].trim(); if (!p) return go(i + 1); const u = NV.u = new SpeechSynthesisUtterance(p); if (v) u.voice = v; u.lang = v ? v.lang : lang; u.pitch = db.voice === 'male' ? .92 : 1.05; u.rate = +db.vrate || .95; u.volume = 1; u.onboundary = () => { NV.e = 1; }; u.onstart = () => { NV.e = 1; }; u.onend = () => go(i + 1); u.onerror = () => { if (NV.q === id) end(); }; speechSynthesis.speak(u); }; go(0);
+  clearTimeout(NV.wd); NV.wd = setTimeout(end, 3000 + T.length * 160);
+}
+const say = (t) => { if (!NV.on) toast(t); if (on('voice')) speak(t, /[\u0B80-\u0BFF]/.test(t) ? 'ta-IN' : 'en-IN'); else if (NV.on) { nilaState('say'); $('#nv .cap').textContent = t; setTimeout(() => nilaState(), 2600); } };
+
+/* ---- conversation: on until you turn it off ---- */
+const NV = { on: false, rec: null, say: false, said: '', tail: 0, e: 0, st: '', busy: false, bad: 0, lv: 0 };
+const STOP = /^(ஸ்டாப்|ஸ்டாப்பு|நிறுத்து\S*|நிறுத்துங்க|போதும்|சும்மா இரு|வெயிட்|பேசாத\S*|stop|stop it|wait|enough|quiet|shut up)[.! ]*$/i, BYE = /(ஆஃப் ஆகு|ஆஃப் பண்ணு|ஆஃப் ஆயிடு|மைக் ஆஃப்|பை நிலா|நிலா பை|போயிட்டு வர|turn off|switch off|good ?bye|bye)/i;
+const grams = (t) => { const s = t.toLowerCase().replace(/[^\p{L}\p{M}\d]/gu, ''), o = new Set(); for (let i = 0; i < s.length - 1; i++) o.add(s.slice(i, i + 2)); return o; };
+/* is this just the microphone hearing Nila herself? */
+const echo = (t) => { if (!NV.say && Date.now() - NV.tail > 1400) return false; const a = grams(t), b = grams(NV.said + ' ' + spoken(NV.said, /[\u0B80-\u0BFF]/.test(NV.said))); if (!a.size) return true; let n = 0; a.forEach((x) => { if (b.has(x)) n++; }); return n / a.size > .42; };
+function nilaOn() {
+  if (!SR) return sheet('Ask Nila', [{ k: 't', l: 'Type what you need', req: 1 }], (v) => { nilaDo(v.t); }, 'Ask');
+  NV.on = true; NV.bad = 0; const b = $('#nv'); b.innerHTML = `<canvas aria-hidden="true"></canvas><span class="orb"></span><span class="cap" role="status" aria-live="polite"></span><button class="nvx" data-a="nila" aria-label="Turn Nila off">${ic('x')}</button>`; b.hidden = false; b.className = 'in'; document.body.classList.add('talking');
+  b.onclick = (e) => { if (!e.target.closest('.nvx') && NV.say) hush(); }; if (!calm()) { const r = $('#nila') && $('#nila').getBoundingClientRect(), q = b.getBoundingClientRect(); b.animate([{ clipPath: 'inset(0 46% 0 46% round 36px)', opacity: .2, transform: r && r.width ? `translate(${(r.left + r.width / 2 - q.left - q.width / 2) * .4}px,${(r.top - q.top) * .25}px) scale(.8)` : 'translateY(40px) scale(.8)' }, { clipPath: 'inset(0 30% 0 30% round 36px)', opacity: 1, offset: .35 }, { clipPath: 'inset(-40px -40px -40px -40px round 36px)', opacity: 1, transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,1.1,.3,1)' }); } sfx('on'); nilaState(); nvWave(); hear();
+}
+function nilaOff() { if (!NV.on) return; NV.on = false; hush(); const r = NV.rec; NV.rec = null; if (r) try { r.abort(); } catch {} document.body.classList.remove('talking'); nilaState(); sfx('off'); const b = $('#nv'); if (calm()) { b.hidden = true; return; } b.animate([{ clipPath: 'inset(0 0 0 0 round 36px)', opacity: 1 }, { clipPath: 'inset(0 47% 0 47% round 36px)', opacity: 0 }], { duration: 320, easing: 'cubic-bezier(.6,0,.8,.4)', fill: 'forwards' }).finished.then((a) => { if (!NV.on) b.hidden = true; a.cancel(); }).catch(() => {}); }
+function nilaPause() { if (!NV.on) return; hush(); const r = NV.rec; NV.rec = null; if (r) try { r.abort(); } catch {} }
+function nilaResume() { if (NV.on) setTimeout(hear, 300); }
+ACT.nila = () => NV.on ? nilaOff() : nilaOn();
+function hear() {
+  if (!NV.on || NV.rec || document.hidden || (NV.say && !on('barge'))) return; const r = NV.rec = new SR(), t0 = Date.now(); let done = 0; r.lang = db.lang; r.interimResults = true; r.maxAlternatives = 4; r.continuous = !/Android|iPhone|iPad/i.test(navigator.userAgent);
+  r.onresult = (e) => {
+    if (NV.rec !== r) return; NV.bad = 0; for (let i = Math.max(e.resultIndex, done); i < e.results.length; i++) {
+      const q = e.results[i], t = q[0].transcript.trim(); if (!t) continue; NV.e = 1; const mine = !echo(t); if (NV.say && STOP.test(t)) { hush(); done = i + 1; sfx('tap'); continue; } if (!mine) { if (q.isFinal) done = i + 1; continue; }
+      if (!NV.say && !NV.busy) $('#nv .cap').textContent = t; if (!q.isFinal) { if (NV.say && t.length > 9) hush(); continue; } done = i + 1; if (NV.say) hush(); heard(t, Array.from(q).slice(1).map((x) => x.transcript.trim()).filter((x) => x && x !== t));
+    } };
+  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Allow the microphone for Nila'); nilaOff(); } else if (e.error === 'network' || e.error === 'audio-capture') { NV.bad++; if (NV.bad > 3) { toast(e.error === 'network' ? 'Nila needs internet to hear you' : 'No microphone found'); nilaOff(); } } };
+  r.onend = () => { if (NV.rec !== r) return; NV.rec = null; if (Date.now() - t0 < 400) NV.bad++; if (NV.bad > 8) { toast('The microphone keeps stopping. Tap Nila to try again.'); return nilaOff(); } if (NV.on) setTimeout(hear, NV.bad ? 700 : 120); };
+  try { r.start(); } catch { NV.rec = null; setTimeout(hear, 800); }
+}
+async function heard(t, alts) { if (NV.busy) return; if (STOP.test(t)) return; if (BYE.test(t) && t.length < 28) { toast(db.lang === 'ta-IN' ? 'சரி, பை!' : 'Bye!'); return nilaOff(); } NV.busy = true; try { await nilaDo(t, alts); } catch (e) { console.error(e); } NV.busy = false; if (NV.on && !NV.say) nilaState(); }
+/* the long bar: three ribbons that swell with every word */
+function nvWave() {
+  const c = $('#nv canvas'), x = c.getContext('2d'); let T = 0, l = 0; const f = (n) => { if (!NV.on || !c.isConnected) return; const d = l ? Math.min(.05, (n - l) / 1000) : 0; l = n; NV.e *= Math.exp(-d * 2.2); const st = NV.st, base = st === 'say' ? .5 + .3 * Math.abs(Math.sin(T * 5.1) * Math.sin(T * 3.3)) : NV.busy ? .24 : .13, g = Math.max(base, NV.e * .95); NV.lv += (g - NV.lv) * Math.min(1, d * 9); T += d * (NV.busy ? 2.2 : 1) * (.8 + NV.lv);
+    const k = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); } x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w, h); const lt = db.theme === 'light', col = lt ? ['#C4506A', '#7C2438', '#E59A86'] : ['#FFD9CC', '#F08C9A', '#C2415F'];
+    x.globalCompositeOperation = lt ? 'source-over' : 'lighter'; for (let i = 2; i >= 0; i--) { x.beginPath(); for (let s = 0; s < 2; s++) for (let q = 0; q <= 60; q++) { const p = s ? 1 - q / 60 : q / 60, e = Math.pow(Math.sin(p * Math.PI), 1.6), y = Math.sin(p * (9 + i * 2.6) - T * (6.2 + i * 1.3) + i * 1.7) * .6 + Math.sin(p * (17 - i * 3) + T * 4.4 + i) * .4, a = h / 2 + y * e * NV.lv * h * .46, th = (s ? -1 : 1) * (1 + e * NV.lv * (7 - i * 1.6)); x[!s && !q ? 'moveTo' : 'lineTo'](p * w, a + th); } x.closePath(); x.globalAlpha = [.95, .55, .4][i]; x.fillStyle = col[i]; x.fill(); } x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; if (!calm()) requestAnimationFrame(f); }; requestAnimationFrame(f);
+}
 
 const OPENERS = [['expenses', /expense|money|wallet|செலவு|பணம்/], ['notes', /notes?|நோட்/], ['calendar', /calendar|கேலண்டர்|காலண்டர்|நாட்காட்டி/], ['water', /water|தண்ணி|தண்ணீர்|வாட்டர்/], ['reminders', /reminder|ரிமைண்டர்|நினைவூட்ட/], ['bills', /bill|பில்/], ['savings', /saving|சேமிப்பு|சேவிங்/], ['shopping', /shopping|ஷாப்பிங்/], ['steps', /step|walk|ஸ்டெப்|நடை/], ['workout', /workout|exercise|ஒர்க்|வொர்க்|உடற்பயிற்சி/], ['medicine', /medicine|tablet|மருந்து|மாத்திரை/], ['habits', /habit|பழக்க/], ['vault', /vault|document|வால்ட்|ஆதார்/], ['passwords', /password|பாஸ்வேர்ட்|கடவுச்சொல்/], ['tools', /tool|pdf|டூல்/], ['translate', /translat|மொழிபெயர்|ட்ரான்ஸ்லேட்/], ['calculator', /calculator|கால்குலேட்டர்/], ['nearby', /near|பக்கத்து/], ['fuel', /fuel|petrol price|பெட்ரோல் விலை/], ['panchangam', /panchang|பஞ்சாங்க|ராகு/], ['news', /news|செய்தி|நியூஸ்/], ['sos', /sos|emergency|அவசர/], ['backup', /backup|பேக்கப்/], ['brief', /brief|today|இன்னைக்கு என்ன|இன்று என்ன/]];
 const CATW = [['Petrol', /petrol|diesel|fuel|பெட்ரோ|டீசல/], ['Food', /food|lunch|dinner|tea|coffee|breakfast|hotel|சாப்பா|டீ|காபி|டிபன்|ஹோட்டல்/], ['Groceries', /milk|egg|rice|vegetable|grocer|பால்|பாலு|முட்டை|அரிசி|காய்|மளிகை/], ['Health', /doctor|medicine|hospital|டாக்டர்|மருந்து|மாத்திரை/], ['Travel', /bus|train|auto|taxi|பஸ்|பஸ|ட்ரெயின்|ஆட்டோ/], ['Bills', /bill|recharge|பில்|ரீசார்ஜ|கரண்ட/], ['Shopping', /shirt|dress|shoe|துணி|சட்டை/]];
@@ -53,15 +100,16 @@ function numerals(t) {
   flush(); return o.join(' ').replace(/(\d+)\.5 மணி(?!\s*நேர)/g, '$1:30 மணி');
 }
 /* every change can be taken back by saying so */
-let before = null; const KEEP = ['tx', 'rem', 'notes', 'water', 'shop', 'ev', 'meds', 'medlog'];
+let before = null; const KEEP = ['tx', 'rem', 'notes', 'water', 'shop', 'ev', 'meds', 'medlog', 'habits', 'bills', 'work'];
 const mark = () => { before = structuredClone(Object.fromEntries(KEEP.map((k) => [k, db[k]]))); };
 const PRIV = /password|passcode|\bpin\b|\botp\b|cvv|vault|aadha?ar|பாஸ்வேர்ட்|கடவுச்சொல்|வால்ட்|ஆதார்|ஓடிபி/i;
 async function nilaDo(raw, alts = []) {
   const ta = /[\u0B80-\u0BFF]/.test(raw), S = (a, b) => { say(ta ? a : b); if (cur) draw(); else home(); };
   if (/^(nila |நிலா )?(undo|cancel that|wrong|that.?s wrong|தப்பு|அது தப்பு|வேண்டாம்|அது வேண்டாம்|கேன்சல்|ரத்து)(\s.{0,14})?[.!]?$/i.test(raw.trim())) { if (!before) return S('திரும்ப எடுக்க எதுவும் இல்லை.', 'Nothing to undo.'); Object.assign(db, before); before = null; save(); return S('சரி, கடைசியா பண்ணதை எடுத்துட்டேன்.', 'Done. I took the last change back.'); }
-  if (aiKey() && navigator.onLine && !PRIV.test(raw)) { nilaState('on', 'Thinking'); try { if (await nilaAI(raw, alts, ta)) return; } catch (e) { if (e && e.key) toast('Nila’s AI key is not accepted. Check it in Settings.'); } finally { if ($('#nila.on')) nilaState(); } }
+  const chat = [[/^(வணக்கம்|ஹலோ|ஹாய்|hello|hi|hey)[ !.]*(நிலா|nila)?[ !.]*$/i, ['வணக்கம்! என்ன பண்ணணும் சொல்லுங்க.', 'Hello! What can I do for you?']], [/^(நன்றி|தேங்க்ஸ்|thank)/i, ['பரவாயில்லை! வேற ஏதாவது வேணுமா?', 'You are welcome. Anything else?']], [/^(நீ |நிலா |நீங்க )?எப்படி இருக்க(ீங்க|ே)?[ ?.]*$|how are you/i, ['நான் நல்லா இருக்கேன். நீங்க எப்படி இருக்கீங்க?', 'I am well. How are you?']], [/உன் பேர்|யார் நீ|நீ யாரு|who are you|your name/i, ['நான் நிலா, உங்க DailyHub உதவியாளர்.', 'I am Nila, your DailyHub helper.']]].find((c) => c[0].test(raw.trim())); if (chat && !aiKey()) return say(chat[1][ta ? 0 : 1]);
+  if (aiKey() && navigator.onLine && !PRIV.test(raw)) { nilaState('on', ta ? 'யோசிக்கிறேன்…' : 'Thinking…'); try { if (await nilaAI(raw, alts, ta)) return; } catch (e) { if (e && e.key) toast('Nila’s AI key is not accepted. Check it in Settings.'); } finally { if (!NV.say) nilaState(); } }
   for (const x of [raw, ...alts]) if (nilaLocal(x) !== false) return;
-  S(`“${raw}”னு கேட்டுச்சு. என்ன பண்ணணும்னு புரியல. வேற மாதிரி சொல்லுங்க.`, `I heard “${raw}”, but I am not sure what to do. Try saying it another way.`);
+  S(NV.on ? 'அது புரியல. வேற மாதிரி சொல்லுங்க.' : `“${raw}”னு கேட்டுச்சு. என்ன பண்ணணும்னு புரியல. வேற மாதிரி சொல்லுங்க.`, `I heard “${raw}”, but I am not sure what to do. Try saying it another way.`);
 }
 
 /* ---- optional brain: Google Gemini with your own free key. The key stays on this phone and is never in a backup. ---- */
@@ -77,6 +125,7 @@ Reply with JSON only: {"actions":[...],"reply":"..."}. Allowed actions:
 {"do":"reminder","name":"what to do","date":"YYYY-MM-DD","time":"HH:MM"}
 {"do":"event","name":"","date":"YYYY-MM-DD","time":"HH:MM or empty"}
 {"do":"note","text":""} {"do":"water","ml":number} {"do":"shopping","items":[""]}
+{"do":"done","kind":"reminder|medicine|habit|bill|workout","name":"the thing they finished, took or paid"}
 {"do":"open","app":one of ${JSON.stringify(APPS.map((x) => x[0]))}}
 {"do":"spent","range":"day|week|month"} {"do":"weather"} {"do":"rates"} {"do":"brief"} {"do":"time"}
 Several actions may be given. Never invent an amount, date or name that was not said; when something needed is missing or unclear, give no action and ask one short question in reply. Use open only when asked to open or show something. For questions or chat give no action and answer in reply in at most two short sentences; if it needs live facts you do not have, say so. Never say something was saved. Write reply, names and notes in the language the person used, spoken style${ta ? ' (everyday Tamil)' : ''}.`;
@@ -89,7 +138,7 @@ Several actions may be given. Never invent an amount, date or name that was not 
 /* only checked values reach your data; the spoken answer is built from what was really saved */
 function nilaRun(A, ta) {
   const L = [], q = (a, b) => L.push(ta ? a : b), D = (x) => /^\d{4}-\d\d-\d\d$/.test(x) && !isNaN(day(x)) ? x : ymd(), H = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x) ? x : '', N = (x, n = 80) => String(x ?? '').trim().slice(0, n), on = (d) => d === ymd() ? '' : ' ' + nice(d);
-  if (A.some((a) => ['expense', 'income', 'reminder', 'event', 'note', 'water', 'shopping'].includes(a.do))) mark();
+  if (A.some((a) => ['expense', 'income', 'reminder', 'event', 'note', 'water', 'shopping', 'done'].includes(a.do))) mark();
   for (const a of A) { const n = N(a.name), amt = +a.amount;
     if ((a.do === 'expense' || a.do === 'income') && amt > 0 && amt < 1e9) { const i = a.do === 'income', c = i ? (/salary|சம்பள/i.test(n) ? 'Salary' : 'Other income') : CATW.some((x) => x[0] === a.category) ? a.category : 'Other', d = D(a.date); addTx(i ? 'in' : 'out', amt, c, n, d); q(`${n ? n + ', ' : ''}${amt} ரூபாய் ${i ? 'வரவுல' : 'செலவுல'} சேர்த்துட்டேன்${on(d)}.`, `${inr(amt)} added to ${i ? 'money received' : c.toLowerCase()}${on(d)}.`); }
     else if (a.do === 'reminder' && n) { const d = D(a.date), h = H(a.time) || hm(new Date(Date.now() + 36e5)); db.rem.push({ id: uid(), n, d, h, imp: '' }); q(`${n}, ${nice(d)} ${t12(h)}-க்கு ஞாபகப்படுத்தறேன்.`, `I will remind you: ${n}, ${nice(d)}, ${t12(h)}.`); }
@@ -97,6 +146,7 @@ function nilaRun(A, ta) {
     else if (a.do === 'note' && N(a.text, 4000)) { const b = N(a.text, 4000); db.notes.push({ id: uid(), t: b.slice(0, 28), b, c: db.cats[0], d: ymd() }); q('நோட்ஸ்ல எழுதிட்டேன்.', 'Saved to notes.'); }
     else if (a.do === 'water' && a.ml > 0) { const w = Math.min(5000, Math.round(a.ml)); addWater(w); q(`${w} மில்லி சேர்த்துட்டேன். இன்று மொத்தம் ${(drunk() / 1000).toFixed(1)} லிட்டர்.`, `Added ${w} ml. ${(drunk() / 1000).toFixed(1)} litres today.`); }
     else if (a.do === 'shopping' && Array.isArray(a.items)) { const I = a.items.map((x) => N(x)).filter(Boolean).slice(0, 30); I.forEach((x) => db.shop.push({ id: uid(), n: x[0].toUpperCase() + x.slice(1) })); if (I.length) q(`${I.join(', ')} லிஸ்ட்ல சேர்த்துட்டேன்.`, `Added ${I.join(', ')} to shopping.`); }
+    else if (a.do === 'done') { const w = doneIt(a.kind, n); w ? q(`${w}, முடிஞ்சதுன்னு குறிச்சுட்டேன்.`, `${w} is marked as done.`) : q(`${n || 'அது'} லிஸ்ட்ல இல்ல.`, `I could not find ${n || 'that'} in your list.`); }
     else if (a.do === 'spent') { const k = ['day', 'week', 'month'].includes(a.range) ? a.range : 'day', x = Math.round(sum(within(range(k)), 'out')); q(`${{ day: 'இன்று', week: 'இந்த வாரம்', month: 'இந்த மாதம்' }[k]} ${x} ரூபாய் செலவு.`, `${inr(x)} spent ${{ day: 'today', week: 'this week', month: 'this month' }[k]}.`); }
     else if (a.do === 'weather') { if (db.wx) q(`இப்போ ${db.wx.t} டிகிரி. மழை வர வாய்ப்பு ${db.wx.p} சதவீதம்.`, `${db.wx.t} degrees now. ${db.wx.p} percent chance of rain today.`); else { ACT.wx(); L.ran = 1; } }
     else if (a.do === 'rates') ratesSay(q); else if (a.do === 'time') q(`இப்போ மணி ${t12(hm())}.`, `It is ${t12(hm())}.`);
@@ -104,11 +154,19 @@ function nilaRun(A, ta) {
   }
   save(); return L;
 }
+/* find the item by its spoken name and mark it, only when the match is clear */
+function doneIt(kind, name) {
+  const near = (L) => { const a = grams(name || ''); let b = null, m = .45; L.forEach((x) => { const g = grams(x.n); let n = 0; a.forEach((q) => { if (g.has(q)) n++; }); const v = n / Math.max(1, Math.min(a.size, g.size)); if (v > m) { m = v; b = x; } }); return b || (L.length === 1 && !name ? L[0] : null); }, d = ymd();
+  if (kind === 'medicine') { const m = near(db.meds); if (!m) return ''; const h = m.h.filter((x) => !db.medlog[mKey(m, x)]).sort((x, y) => Math.abs(x.slice(0, 2) - hm().slice(0, 2)) - Math.abs(y.slice(0, 2) - hm().slice(0, 2)))[0]; if (!h) return m.n; db.medlog[mKey(m, h)] = 1; if (m.left) m.left--; save(); return m.n; }
+  if (kind === 'habit') { const h = near(db.habits); if (!h) return ''; h.log[d] = 1; save(); return h.n; } if (kind === 'workout') { const w = near(db.work); if (!w) return ''; w.d = d; save(); return w.n; }
+  if (kind === 'bill') { const b = near(db.bills.filter((x) => !isPaid(x))); if (!b) return ''; b.paid = nextDue(b).slice(0, 7); addTx('out', b.a, 'Bills', b.n); return b.n; } const r = near(db.rem.filter((x) => !x.ok)); if (!r) return ''; if (r.rep) remNext(r); else r.ok = true; save(); return r.n;
+}
 const ratesSay = (q) => db.rates.gold ? q(`தங்கம் 22 கேரட் ஒரு கிராம் சுமார் ${db.rates.gold} ரூபாய். வெள்ளி ஒரு கிராம் சுமார் ${Math.round(db.rates.silver)} ரூபாய்.`, `22 carat gold is about ${inr(db.rates.gold)} a gram. Silver is about ${inr(db.rates.silver)} a gram.`) : (metal(true), q('விலை இன்னும் வரல. கொஞ்ச நேரம் கழிச்சு கேளுங்க.', 'The rates have not loaded yet. Ask again in a moment.'));
 ACT.brain = () => { sheet('Smart Nila', [{ type: 'text!', l: 'With a free Google Gemini key, Nila understands anything you say in your own words. The key stays on this phone only. What you say to Nila then goes to Google, and on the free plan Google may use it to improve its products. Vault and password words are never sent.' }, { k: 'key', l: aiKey() ? 'Key saved. Paste a new one to change it, or type off to remove it' : 'Paste your key here', type: 'password', v: '', at: 'autocomplete="off"' }], async (v) => { const k = (v.key || '').trim(); if (!k) return; if (/^off$/i.test(k)) { localStorage.removeItem('dailyhub-ai'); brains = null; return toast('Smart Nila is off'); } toast('Checking the key…'); try { const m = await models(k); if (!m.length) throw 0; localStorage.setItem('dailyhub-ai', k); brains = m; say(db.lang === 'ta-IN' ? 'நிலா ரெடி. இனிமே எப்படி சொன்னாலும் புரிஞ்சுக்குவேன்.' : 'Smart Nila is ready.'); } catch (e) { toast(e && e.key ? 'That key was not accepted. Copy it again.' : 'Could not check the key. Try again.'); } });
   const a = document.createElement('a'); a.href = 'https://aistudio.google.com/apikey'; a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn q'; a.textContent = 'Get a free key from Google'; $('#sheet form p').after(a); };
 
 function nilaLocal(raw) {
+  { const m = /^(.{2,40}?)(?:ை|யை|வை)?\s+(சாப்பிட்டேன்|போட்டுட்டேன்|கட்டிட்டேன்|பே பண்ணிட்டேன்|முடிச்சுட்டேன்|முடிஞ்சுது|பண்ணிட்டேன்)[.! ]*$/.exec(raw.trim()); if (m && !/\d/.test(raw)) for (const k of /கட்டி|பே பண்ணி/.test(m[2]) ? ['bill'] : /சாப்பிட்|போட்டு/.test(m[2]) ? ['medicine'] : ['reminder', 'habit', 'workout']) { mark(); const w = doneIt(k, m[1]); if (w) { say(`${w}, முடிஞ்சதுன்னு குறிச்சுட்டேன்.`); if (cur) draw(); else home(); return; } } }
   const ta = /[\u0B80-\u0BFF]/.test(raw), t = numerals(raw.toLowerCase().replace(/(\d),(\d)/g, '$1$2').replace(/^(hey |hi |ok )?(nila|நிலா)[, ]*/, '').trim());
   const R = (a, b) => { say(ta ? a : b); if (cur) draw(); else home(); };
   let m;
@@ -134,4 +192,3 @@ function nilaLocal(raw) {
   const o = OPENERS.find((x) => x[1].test(t)); if (o) { if (o[0] === 'brief') return ACT.readBrief(); say(ta ? 'சரி, திறக்கிறேன்.' : 'Opening.'); return openPage(o[0]); }
   return false;
 }
-ACT.nila = () => { if (rec) { rec.stop(); return; } if (!SR) return sheet('Ask Nila', [{ k: 't', l: 'Type what you need', req: 1 }], (v) => { nilaDo(v.t); }, 'Ask'); listen(db.lang, nilaDo); };
