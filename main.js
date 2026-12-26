@@ -62,7 +62,7 @@ ACT.theme = (_, el) => {
   const A = $('#app').getBoundingClientRect(), d = document.createElement('div'); d.style.cssText = `position:absolute;z-index:11;left:${x - A.left - R}px;top:${y - R}px;width:${2 * R}px;height:${2 * R}px;border-radius:50%;background:${to === 'dark' ? '#13070B' : '#FDF7F6'}`; $('#app').append(d);
   d.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-in', fill: 'both' }).finished.then(() => { set(); return d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'both' }).finished; }).then(() => d.remove());
 };
-function theme() { document.documentElement.dataset.theme = db.theme; $('meta[name=theme-color]').content = db.theme === 'light' ? '#FDF7F6' : '#13070B'; }
+function theme() { document.documentElement.dataset.theme = db.theme; const m = $('meta[name=theme-color]'); if (m) m.content = db.theme === 'light' ? '#FDF7F6' : '#13070B'; }
 
 /* PIN pad: boxes join into one, tick, then the doors part */
 function pinPad(el, msg, len, check, done) {
